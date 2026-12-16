@@ -2,7 +2,7 @@
 
 > Snackable PR serves the biggest film, TV and gaming news fast: box office, trailers, casting, reviews and release dates, sourced and explained.
 
-Snackable PR publishes short, sourced deep dives on film, TV and gaming news, each linking the trade outlets or official announcements it relies on. Opinion appears only in a labeled 'Our take' section and in clearly marked Opinion articles.
+Snackable PR publishes short, sourced deep dives on film, TV and gaming news, each linking the trade outlets or official announcements it relies on. Opinion appears only in a labeled 'Our take' section.
 
 ## Sections
 
@@ -10,7 +10,6 @@ Snackable PR publishes short, sourced deep dives on film, TV and gaming news, ea
 - [TV news](https://snackablepr.com/tv/)
 - [Gaming news](https://snackablepr.com/gaming/)
 - [Trailers news](https://snackablepr.com/trailers/)
-- [Opinion news](https://snackablepr.com/opinion/)
 - [All topics](https://snackablepr.com/topics/)
 - [About and editorial standards](https://snackablepr.com/about/)
 - [Contact, press and tips](https://snackablepr.com/contact/)
