@@ -152,3 +152,6 @@ img{display:block;max-width:100%}
 .display em,h1 em,h3 em{font-style:normal;color:var(--butter)}
 .band .display em{color:inherit}
 .btn svg{width:18px;height:18px;fill:currentColor;flex:none}
+.lead[hidden]{display:none}
+.card.is-lead[hidden]{display:none}
+.empty{padding:0 0 56px;font-size:16px}

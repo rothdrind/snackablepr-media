@@ -121,7 +121,7 @@ def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_
     desc = desc or SITE["tagline"]; image = image or "/assets/icon-512.png"
     image_abs = image if image.startswith("http") else SITE["base_url"].rstrip("/") + image
     full = title if title == SITE["name"] else f"{title} | {SITE['name']}"
-    navl = [("/", "Latest"), ("/?c=film", "Film"), ("/?c=tv", "TV"), ("/?c=gaming", "Gaming"), ("/about/", "About")]
+    navl = [("/", "Latest"), ("/#film", "Film"), ("/#tv", "TV"), ("/#gaming", "Gaming"), ("/about/", "About")]
     navh = "".join(f'<a href="{h}"' + (' aria-current="page"' if nav == h else "") + f">{t}</a>" for h, t in navl)
     ldj = f'<script type="application/ld+json">{json.dumps(ld)}</script>' if ld else ""
     return f"""<!doctype html>
@@ -149,9 +149,9 @@ def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_
 </body></html>"""
 
 
-def card(a):
+def card(a, lead=False):
     c = a["category"]
-    return f"""<a class="card" href="/news/{a['slug']}/" data-cat="{E(c.lower())}">
+    return f"""<a class="card{' is-lead' if lead else ''}" href="/news/{a['slug']}/" data-cat="{E(c.lower().replace(' ', '-'))}">
 <div class="media"><img src="{E(img_url(a, 'thumb'))}" alt="{E(a.get('image_alt') or plain(a['title']))}" loading="lazy" width="640" height="400"></div>
 <span class="kicker">{E(c)}</span><h3 class="display">{title_html(a['title'])}</h3><p>{E(a['dek'])}</p>
 <div class="meta"><span>{nice_date(a['_d'])}</span><span>{read_time(a)} min read</span></div></a>"""
@@ -173,21 +173,29 @@ def home(arts):
         body = '<section class="page"><h1 class="display">Fresh news <em>soon.</em></h1></section>' + follow_band()
         return page(SITE["name"], body, nav="/")
     lead, rest = arts[0], arts[1:]
-    cats = sorted({a["category"] for a in arts})
-    chips = '<button class="chip" aria-pressed="true" data-f="all">All</button>' + "".join(f'<button class="chip" aria-pressed="false" data-f="{E(c.lower())}">{E(c)}</button>' for c in cats)
+    cats = ["Film", "TV", "Gaming"] + sorted({a["category"] for a in arts} - {"Film", "TV", "Gaming"})
+    slug = lambda c: c.lower().replace(" ", "-")
+    chips = '<button class="chip" aria-pressed="true" data-f="all">All</button>' + "".join(f'<button class="chip" aria-pressed="false" data-f="{E(slug(c))}">{E(c)}</button>' for c in cats)
     body = f"""{ticker(arts)}
-<div class="wrap"><a class="lead" href="/news/{lead['slug']}/">
+<div class="wrap"><a class="lead" id="lead" href="/news/{lead['slug']}/">
 <div class="media"><img src="{E(img_url(lead))}" alt="{E(lead.get('image_alt') or plain(lead['title']))}" width="1600" height="900" fetchpriority="high"></div>
 <div><span class="kicker">{E(lead['category'])} · Latest</span><h1 class="display">{title_html(lead['title'])}</h1><p>{E(lead['dek'])}</p>
 <div class="meta" style="margin-bottom:20px"><span>{nice_date(lead['_d'])}</span><span>{read_time(lead)} min read</span></div>
 <span class="btn">Read the story →</span></div></a>
-<div class="sec"><h2 class="display">The <i>feed</i></h2><div class="filters" role="group" aria-label="Filter by category">{chips}</div></div>
-<div class="grid" id="feed">{''.join(card(a) for a in rest) or '<p class="meta">More stories on the way.</p>'}</div></div>
+<div class="sec" id="feed-top"><h2 class="display" id="feed-title">The <i>feed</i></h2><div class="filters" role="group" aria-label="Filter by category">{chips}</div></div>
+<div class="grid" id="feed">{card(lead, True)}{''.join(card(a) for a in rest)}</div>
+<p class="meta empty" id="empty" hidden>No stories here yet. New ones land every day.</p></div>
 {follow_band()}
 <script>
-(function(){{var q=new URLSearchParams(location.search).get('c'),b=document.querySelectorAll('.chip'),c=document.querySelectorAll('#feed .card');
-function f(v){{b.forEach(function(x){{x.setAttribute('aria-pressed',x.dataset.f==v)}});c.forEach(function(x){{x.hidden=v!='all'&&x.dataset.cat!=v}})}}
-b.forEach(function(x){{x.addEventListener('click',function(){{f(x.dataset.f);history.replaceState(null,'',x.dataset.f=='all'?'/':'/?c='+x.dataset.f)}})}});if(q)f(q)}})();
+{{const b=document.querySelectorAll('.chip'),c=document.querySelectorAll('#feed .card'),lead=document.getElementById('lead'),em=document.getElementById('empty'),nav=document.querySelectorAll('.nav a');
+const f=v=>{{if(![...b].some(x=>x.dataset.f==v))v='all';let n=0;
+b.forEach(x=>x.setAttribute('aria-pressed',x.dataset.f==v));
+c.forEach(x=>{{const show=v=='all'?!x.classList.contains('is-lead'):x.dataset.cat==v;x.hidden=!show;if(show)n++}});
+lead.hidden=v!='all';em.hidden=n>0||v=='all';
+nav.forEach(a=>{{const h=a.getAttribute('href');const on=v=='all'?h=='/':h.endsWith('#'+v);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}});
+if(v!='all')document.getElementById('feed-top').scrollIntoView({{block:'start'}})}};
+b.forEach(x=>x.addEventListener('click',()=>{{const v=x.dataset.f;if(v=='all'){{history.replaceState(null,'',location.pathname);f('all')}}else location.hash=v}}));
+addEventListener('hashchange',()=>f(location.hash.slice(1)||'all'));f(location.hash.slice(1)||'all')}}
 </script>"""
     ld = {"@context": "https://schema.org", "@type": "WebSite", "name": SITE["name"], "url": SITE["base_url"]}
     return page(SITE["name"], body, nav="/", desc=SITE["tagline"], image=img_url(lead), ld=ld)
@@ -210,7 +218,7 @@ def article(a, arts):
     share = f"""<div class="share"><a class="icon-btn" href="https://x.com/intent/post?url={E(SITE['base_url'] + url)}&text={E(plain(a['title']))}" target="_blank" rel="noopener" aria-label="Share on X">{icon('x')}</a>
 <button class="icon-btn" type="button" aria-label="Copy link" onclick="navigator.share?navigator.share({{url:location.href,title:document.title}}):navigator.clipboard.writeText(location.href).then(()=>{{this.style.background='#FFD23F'}})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 13.4a1 1 0 0 1 0-1.4l3.5-3.5a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0Zm-2.8 6.4a4.5 4.5 0 0 1-3.2-7.7l2.5-2.5a1 1 0 1 1 1.4 1.4L6 13.5a2.5 2.5 0 0 0 3.5 3.5l2.5-2.5a1 1 0 1 1 1.4 1.4L11 18.5a4.5 4.5 0 0 1-3.2 1.3Zm8.3-5.8a1 1 0 0 1-.7-1.7L18 9.8A2.5 2.5 0 0 0 14.5 6.3L12 8.8a1 1 0 1 1-1.4-1.4L13.1 5a4.5 4.5 0 1 1 6.3 6.3L17 13.7a1 1 0 0 1-.9.3Z"/></svg></button></div>"""
     body = f"""<article>
-<header class="article"><a class="kicker" href="/?c={E(a['category'].lower())}">{E(a['category'])}</a>
+<header class="article"><a class="kicker" href="/#{E(a['category'].lower().replace(' ', '-'))}">{E(a['category'])}</a>
 <h1 class="display">{title_html(a['title'])}</h1><p class="dek">{E(a['dek'])}</p>
 <div class="byline"><img src="/assets/icon-180.png" alt="" width="38" height="38"><div><strong>Snackable PR Newsroom</strong>
 <div class="meta"><span><time datetime="{a['_d'].isoformat()}">{nice_date(a['_d'])}</time></span><span>{read_time(a)} min read</span></div></div>{share}</div></header>
