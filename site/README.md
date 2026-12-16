@@ -42,3 +42,17 @@ The page embeds YouTube's own player (click to play, youtube-nocookie); we never
 - Every fact from a tier-1 source, linked in `sources`. Quote exactly; never invent figures or quotes.
 - Original wording, never paste paragraphs from the source. Opinion goes only in `take`.
 - Same guardrails as social: deaths, legal allegations and rumors wait for Roth's OK.
+
+## Guides (evergreen hub pages)
+
+A guide turns a topic page (/topics/<slug>/) into an "everything to know" page: key facts, a short explainer, FAQ, sources, then every story with that tag. File: `site/content/hubs/<slug>.json`.
+
+```json
+{"tag": "Avengers: Doomsday", "updated": "2026-12-16T19:30:00Z", "image_from": "<article slug for the hero>",
+ "title": "*Avengers: Doomsday*: everything to know", "seo_title": "Avengers: Doomsday: Release Date, Cast, Reviews, Box Office",
+ "dek": "...", "facts": [["Release date", "Dec. 18, 2026"], ["Director", "..."]], "body": "markdown", "faq": [{"q": "...", "a": "..."}], "sources": [{"name": "...", "url": "..."}]}
+```
+
+- `tag` must match the article tag spelling exactly. Articles with that tag link to the guide automatically.
+- Update a guide (facts, body, `updated`) when big news lands: reviews, box office, release date moves, awards. The newest `updated` wins across branches.
+- Facts only from tier-1 sources, same rules as articles.
