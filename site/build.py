@@ -129,6 +129,9 @@ def img_url(a, kind="hero"):
     return f"/img/{im}"
 
 
+PLAYER_JS = '<script>document.querySelectorAll(".video button").forEach(b=>b.addEventListener("click",()=>{const d=b.parentNode;d.innerHTML=\'<iframe src="https://www.youtube-nocookie.com/embed/\'+d.dataset.id+\'?autoplay=1&rel=0" title="Trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>\'}))</script>'
+
+
 def yt_id(a):
     t = (a.get("trailer") or "").strip()
     m = re.search(r"(?:v=|youtu\.be/|embed/|shorts/)([\w-]{11})", t)
@@ -167,7 +170,7 @@ def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_
 <meta property="og:title" content="{E(t0)}"><meta property="og:locale" content="en_US"><meta property="og:description" content="{E(desc)}">
 <meta property="og:url" content="{E(url)}"><meta property="og:image" content="{E(image_abs)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:site" content="@snackablepr"><meta name="twitter:image" content="{E(image_abs)}">
-<link rel="icon" href="/assets/icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="/assets/icon-180.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/assets/icon-96.png" type="image/png" sizes="96x96"><link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/assets/icon-180.png">
 <link rel="alternate" type="application/rss+xml" title="{E(SITE['name'])}" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/style.css?v={SITE['_v']}">{extra_head}{ldj}
@@ -271,11 +274,16 @@ def topic_page(t, arts):
     srcs = "".join(f'<li><a href="{E(x["url"])}" rel="nofollow noopener" target="_blank">{E(x["name"])}</a></li>' for x in h.get("sources", []))
     grid = "".join(card(a) for a in items) or '<p class="meta">Stories coming soon.</p>'
     pic = next((a for a in arts if a["slug"] == h.get("image_from")), items[0] if items else None)
-    hero = f'<figure class="hero"><img src="{E(img_url(pic))}" alt="{E(pic.get("image_alt", ""))}" width="1600" height="900"></figure>' if pic else ""
+    himg = f"/img/{h['image']}" if h.get("image") else (img_url(pic) if pic else None)
+    halt = h.get("image_alt") or (pic.get("image_alt", "") if pic else "")
+    hero = f'<figure class="hero"><img src="{E(himg)}" alt="{E(halt)}" width="1600" height="900">' + (f'<figcaption>{E(h["image_credit"])}</figcaption>' if h.get("image_credit") else "") + '</figure>' if himg else ""
+    tvid = yt_id(h)
+    trailer_h = (f'<section class="trailer"><h2 class="display">Watch the <em>trailer</em></h2><figure class="hero"><div class="video" data-id="{tvid}"><button type="button" aria-label="Play {E(h.get("trailer_title") or "trailer")}" style="background-image:url({E(f"https://i.ytimg.com/vi/{tvid}/maxresdefault.jpg")})"><span>▶</span></button></div>'
+                 f'<figcaption>{E(h.get("trailer_title") or "Official trailer")}</figcaption></figure></section>' + PLAYER_JS) if tvid else ""
     body = f"""<article><header class="article"><span class="kicker">Guide · Updated <time datetime="{hu.isoformat()}">{nice_date(hu)}</time></span>
 <h1 class="display">{title_html(h['title'])}</h1><p class="dek">{E(h.get('dek', ''))}</p></header>{hero}
 {('<section class="facts"><h2 class="display">Key <em>facts</em></h2><dl>' + facts + '</dl></section>') if facts else ''}
-<div class="prose">{markdown(h.get('body', ''))}</div>{faq_h}
+{trailer_h}<div class="prose">{markdown(h.get('body', ''))}</div>{faq_h}
 {('<section class="sources"><h2>Sources</h2><ul>' + srcs + '</ul></section>') if srcs else ''}</article>
 <div class="wrap more"><div class="sec"><h2 class="display">Every <i>{E(t)}</i> story</h2></div><div class="grid">{grid}</div></div>{follow_band()}"""
     title = h.get("seo_title") or plain(h["title"])
@@ -285,8 +293,12 @@ def topic_page(t, arts):
            "speakable": {"@type": "SpeakableSpecification", "cssSelector": [".article h1", ".article .dek", ".facts"]},
            "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": ABS(f"/news/{a['slug']}/")} for i, a in enumerate(items[:50])]}},
           breadcrumbs(crumbs)]
+    if tvid and h.get("trailer_date"):
+        ld.append({"@context": "https://schema.org", "@type": "VideoObject", "name": h.get("trailer_title") or f"{t} official trailer",
+                   "description": f"Official trailer for {t}.", "thumbnailUrl": [f"https://i.ytimg.com/vi/{tvid}/maxresdefault.jpg"],
+                   "uploadDate": h["trailer_date"], "embedUrl": f"https://www.youtube.com/embed/{tvid}", "contentUrl": f"https://www.youtube.com/watch?v={tvid}"})
     if faq: ld.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q["q"], "acceptedAnswer": {"@type": "Answer", "text": re.sub(r"[*_]", "", q["a"])}} for q in faq]})
-    return page(plain(h["title"]), body, path=path, desc=desc, ld=ld, doc_title=title, image=img_url(pic) if pic else None)
+    return page(plain(h["title"]), body, path=path, desc=desc, ld=ld, doc_title=title, image=himg)
 
 
 def hub_box(a):
@@ -324,7 +336,7 @@ def article(a, arts):
     vid = yt_id(a); alt = E(a.get("image_alt") or plain(a["title"]))
     hero = (f'<figure class="hero"><div class="video" data-id="{vid}"><button type="button" aria-label="Play trailer" style="background-image:url({E(img_url(a))})"><span>▶</span></button></div>'
             f'<figcaption>Official trailer{" · " + E(a["image_credit"].replace("Image: ", "")) if a.get("image_credit") else ""}</figcaption></figure>'
-            '<script>document.querySelectorAll(".video button").forEach(b=>b.addEventListener("click",()=>{const d=b.parentNode;d.innerHTML=\'<iframe src="https://www.youtube-nocookie.com/embed/\'+d.dataset.id+\'?autoplay=1&rel=0" title="Trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>\'}))</script>') if vid else \
+            + PLAYER_JS) if vid else \
            f'<figure class="hero"><img src="{E(img_url(a))}" alt="{alt}" width="1600" height="900" fetchpriority="high">{cred}</figure>'
 
     more = [x for x in arts if x["slug"] != a["slug"]]
@@ -510,6 +522,7 @@ def main():
     write(o.out, "sitemap.xml", sitemap(arts, extra))
     write(o.out, "news-sitemap.xml", news_sitemap(arts))
     write(o.out, "robots.txt", robots())
+    shutil.copy(os.path.join(HERE, "assets", "favicon.ico"), os.path.join(o.out, "favicon.ico"))
     write(o.out, "llms.txt", llms(arts))
     if SITE.get("indexnow_key"): write(o.out, f"{SITE['indexnow_key']}.txt", SITE["indexnow_key"])
     write(o.out, "_headers", "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/img/*\n  Cache-Control: public, max-age=604800\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n")

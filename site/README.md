@@ -56,3 +56,5 @@ A guide turns a topic page (/topics/<slug>/) into an "everything to know" page: 
 - `tag` must match the article tag spelling exactly. Articles with that tag link to the guide automatically.
 - Update a guide (facts, body, `updated`) when big news lands: reviews, box office, release date moves, awards. The newest `updated` wins across branches.
 - Facts only from tier-1 sources, same rules as articles.
+
+Guide trailer + hero (optional hub keys): "image" (file in content/img), "image_alt", "image_credit", "trailer" (official YouTube URL from the studio's own channel), "trailer_title", "trailer_date" (YYYY-MM-DD, enables VideoObject schema). The trailer is embedded click-to-play (youtube-nocookie), never downloaded. When a newer official trailer drops, update these three keys.
