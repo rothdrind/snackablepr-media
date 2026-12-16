@@ -231,3 +231,4 @@ img{display:block;max-width:100%}
 .hubbox b{display:block;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:24px;margin:6px 0 4px;letter-spacing:.01em}.hubbox span:last-child{color:#cfcfcf;font-size:15px}
 article .hubbox{margin-left:auto;margin-right:auto;width:calc(100% - 40px)}
 .hubs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}.hubs .hubbox{margin:0;max-width:none}
+.trailer{max-width:720px;margin:8px auto 0;padding:0 20px}.trailer h2{font-size:34px;margin:24px 0 12px}.trailer .hero{margin:0;padding:0;max-width:none}
