@@ -97,6 +97,17 @@ def load(content_dirs):
     return sorted(arts.values(), key=lambda a: a["_d"], reverse=True), imgs
 
 
+CORE_CATS = ["Film", "TV", "Gaming", "Trailers"]
+slugify = lambda t: re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", plain(t).lower().replace("&", "and").replace("'", "").replace("’", ""))).strip("-")
+cat_url = lambda c: f"/{slugify(c)}/"
+tag_url = lambda t: f"/topics/{slugify(t)}/"
+ABS = lambda u: u if u.startswith("http") else SITE["base_url"].rstrip("/") + u
+
+
+def seo_title(a):
+    return plain(a.get("seo_title") or a["title"])
+
+
 def img_url(a, kind="hero"):
     im = a.get("image") or ""
     if im.startswith("http"): return im
@@ -122,25 +133,28 @@ def socials(cls="soc", labels=True):
     return "".join(f'<a class="{cls}" href="{E(s[k])}" rel="me noopener" target="_blank" aria-label="{names[k]}">{icon(k)}{names[k] if labels else ""}</a>' for k in names if s.get(k))
 
 
-def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_head="", nav=None, ld=None):
+def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_head="", nav=None, ld=None, doc_title=None):
     url = SITE["base_url"].rstrip("/") + path
     desc = desc or SITE["tagline"]; image = image or "/assets/icon-512.png"
     image_abs = image if image.startswith("http") else SITE["base_url"].rstrip("/") + image
-    full = title if title == SITE["name"] else f"{title} | {SITE['name']}"
-    navl = [("/", "Latest"), ("/#film", "Film"), ("/#tv", "TV"), ("/#gaming", "Gaming"), ("/#trailers", "Trailers"), ("/about/", "About"), ("/contact/", "Contact")]
+    t0 = doc_title or title
+    full = t0 if t0 == SITE["name"] else f"{t0} | {SITE['name']}"
+    navl = [("/", "Latest")] + [(cat_url(c), c) for c in CORE_CATS] + [("/about/", "About"), ("/contact/", "Contact")]
     navh = "".join(f'<a href="{h}"' + (' aria-current="page"' if nav == h else "") + f">{t}</a>" for h, t in navl)
-    ldj = f'<script type="application/ld+json">{json.dumps(ld)}</script>' if ld else ""
+    lds = ld if isinstance(ld, list) else ([ld] if ld else [])
+    ldj = "".join(f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in lds)
     return f"""<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{E(full)}</title>
 <meta name="description" content="{E(desc)}">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
 <link rel="canonical" href="{E(url)}">
 <meta name="theme-color" content="#0E0E0E">
 <meta property="og:site_name" content="{E(SITE['name'])}"><meta property="og:type" content="{kind}">
-<meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}">
+<meta property="og:title" content="{E(t0)}"><meta property="og:locale" content="en_US"><meta property="og:description" content="{E(desc)}">
 <meta property="og:url" content="{E(url)}"><meta property="og:image" content="{E(image_abs)}">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:site" content="@snackablepr">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:site" content="@snackablepr"><meta name="twitter:image" content="{E(image_abs)}">
 <link rel="icon" href="/assets/icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="/assets/icon-180.png">
 <link rel="alternate" type="application/rss+xml" title="{E(SITE['name'])}" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
@@ -153,13 +167,13 @@ def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_
 <script>{{const m=document.querySelector('.menu'),n=document.getElementById('nav');m.addEventListener('click',()=>{{const o=m.getAttribute('aria-expanded')!='true';m.setAttribute('aria-expanded',o);n.classList.toggle('open',o)}});n.addEventListener('click',e=>{{if(e.target.tagName=='A'){{m.setAttribute('aria-expanded','false');n.classList.remove('open')}}}})}}</script>
 <main id="main">{body}</main>
 <footer class="foot"><div class="wrap"><span>© {dt.date.today().year} {E(SITE['name'])}. Entertainment news, bite-sized.</span>
-<nav><a href="/contact/">Contact</a><a href="/contact/#tip">Send a tip</a><a href="/links/">Links</a><a href="/about/">About</a><a href="/feed.xml">RSS</a></nav></div></footer>
+<nav><a href="/topics/">Topics</a><a href="/contact/">Contact</a><a href="/contact/#tip">Send a tip</a><a href="/links/">Links</a><a href="/about/">About</a><a href="/feed.xml">RSS</a></nav></div></footer>
 </body></html>"""
 
 
 def card(a, lead=False):
     c = a["category"]
-    return f"""<a class="card{' is-lead' if lead else ''}" href="/news/{a['slug']}/" data-cat="{E(c.lower().replace(' ', '-'))}">
+    return f"""<a class="card{' is-lead' if lead else ''}" href="/news/{a['slug']}/">
 <div class="media">{'<span class="play" aria-hidden="true">▶ Trailer</span>' if yt_id(a) else ''}<img src="{E(img_url(a, 'thumb'))}" alt="{E(a.get('image_alt') or plain(a['title']))}" loading="lazy" width="640" height="400"></div>
 <span class="kicker">{E(c)}</span><h3 class="display">{title_html(a['title'])}</h3><p>{E(a['dek'])}</p>
 <div class="meta"><span>{nice_date(a['_d'])}</span><span>{read_time(a)} min read</span></div></a>"""
@@ -181,32 +195,67 @@ def home(arts):
         body = '<section class="page"><h1 class="display">Fresh news <em>soon.</em></h1></section>' + follow_band()
         return page(SITE["name"], body, nav="/")
     lead, rest = arts[0], arts[1:]
-    cats = ["Film", "TV", "Gaming", "Trailers"] + sorted({a["category"] for a in arts} - {"Film", "TV", "Gaming", "Trailers"})
-    slug = lambda c: c.lower().replace(" ", "-")
-    chips = '<button class="chip" aria-pressed="true" data-f="all">All</button>' + "".join(f'<button class="chip" aria-pressed="false" data-f="{E(slug(c))}">{E(c)}</button>' for c in cats)
+    cats = CORE_CATS + sorted({a["category"] for a in arts} - set(CORE_CATS))
+    chips = '<a class="chip" aria-current="page" href="/">All</a>' + "".join(f'<a class="chip" href="{cat_url(c)}">{E(c)}</a>' for c in cats)
     body = f"""{ticker(arts)}
-<div class="wrap"><a class="lead" id="lead" href="/news/{lead['slug']}/">
+<div class="wrap"><a class="lead" href="/news/{lead['slug']}/">
 <div class="media"><img src="{E(img_url(lead))}" alt="{E(lead.get('image_alt') or plain(lead['title']))}" width="1600" height="900" fetchpriority="high"></div>
 <div><span class="kicker">{E(lead['category'])} · Latest</span><h1 class="display">{title_html(lead['title'])}</h1><p>{E(lead['dek'])}</p>
 <div class="meta" style="margin-bottom:20px"><span>{nice_date(lead['_d'])}</span><span>{read_time(lead)} min read</span></div>
 <span class="btn">Read the story →</span></div></a>
-<div class="sec" id="feed-top"><h2 class="display" id="feed-title">The <i>feed</i></h2><div class="filters" role="group" aria-label="Filter by category">{chips}</div></div>
-<div class="grid" id="feed">{card(lead, True)}{''.join(card(a) for a in rest)}</div>
-<p class="meta empty" id="empty" hidden>No stories here yet. New ones land every day.</p></div>
-{follow_band()}
-<script>
-{{const b=document.querySelectorAll('.chip'),c=document.querySelectorAll('#feed .card'),lead=document.getElementById('lead'),em=document.getElementById('empty'),nav=document.querySelectorAll('.nav a');
-const f=v=>{{if(![...b].some(x=>x.dataset.f==v))v='all';let n=0;
-b.forEach(x=>x.setAttribute('aria-pressed',x.dataset.f==v));
-c.forEach(x=>{{const show=v=='all'?!x.classList.contains('is-lead'):x.dataset.cat==v;x.hidden=!show;if(show)n++}});
-lead.hidden=v!='all';em.hidden=n>0||v=='all';
-nav.forEach(a=>{{const h=a.getAttribute('href');const on=v=='all'?h=='/':h.endsWith('#'+v);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}});
-if(v!='all')document.getElementById('feed-top').scrollIntoView({{block:'start'}})}};
-b.forEach(x=>x.addEventListener('click',()=>{{const v=x.dataset.f;if(v=='all'){{history.replaceState(null,'',location.pathname);f('all')}}else location.hash=v}}));
-addEventListener('hashchange',()=>f(location.hash.slice(1)||'all'));f(location.hash.slice(1)||'all')}}
-</script>"""
-    ld = {"@context": "https://schema.org", "@type": "WebSite", "name": SITE["name"], "url": SITE["base_url"]}
-    return page(SITE["name"], body, nav="/", desc=SITE["tagline"], image=img_url(lead), ld=ld)
+<div class="sec"><h2 class="display">The <i>feed</i></h2><nav class="filters" aria-label="Categories">{chips}</nav></div>
+<div class="grid">{''.join(card(a) for a in rest[:30])}</div></div>
+{follow_band()}"""
+    ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": SITE["name"], "url": SITE["base_url"], "description": SITE["tagline"], "publisher": {"@id": SITE["base_url"] + "/#org"}}, org_ld()]
+    return page(SITE["name"], body, nav="/", desc=SITE["description"], image=img_url(lead), ld=ld, doc_title=f"{SITE['name']}: {SITE['tagline']}")
+
+
+def org_ld():
+    return {"@context": "https://schema.org", "@type": "NewsMediaOrganization", "@id": SITE["base_url"] + "/#org", "name": SITE["name"], "url": SITE["base_url"],
+            "logo": {"@type": "ImageObject", "url": ABS("/assets/icon-512.png"), "width": 512, "height": 512},
+            "sameAs": list(SITE["socials"].values()), "description": SITE["description"],
+            "publishingPrinciples": ABS("/about/#standards"), "correctionsPolicy": ABS("/about/#standards"),
+            "contactPoint": {"@type": "ContactPoint", "contactType": "press", "url": ABS("/contact/")}}
+
+
+def listing(title_h, kicker, intro, items, path, doc_title, desc, nav=None, crumbs=None):
+    grid = "".join(card(a) for a in items) or '<p class="meta">No stories here yet. New ones land every day.</p>'
+    body = f"""<div class="wrap"><header class="listhead"><span class="kicker">{E(kicker)}</span><h1 class="display">{title_h}</h1><p>{E(intro)}</p></header>
+<div class="grid">{grid}</div></div>{follow_band()}"""
+    ld = [{"@context": "https://schema.org", "@type": "CollectionPage", "name": doc_title, "url": ABS(path), "description": desc,
+           "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": ABS(f"/news/{a['slug']}/")} for i, a in enumerate(items[:50])]}}]
+    if crumbs: ld.append(breadcrumbs(crumbs))
+    return page(doc_title, body, path=path, desc=desc, nav=nav, ld=ld, image=img_url(items[0]) if items else None)
+
+
+def breadcrumbs(items):
+    return {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "item": ABS(u)} for i, (n, u) in enumerate(items)]}
+
+
+CAT_INTRO = {"Film": "Movie news, box office records, casting and release dates.", "TV": "TV and streaming news: renewals, premieres, casting and ratings.",
+             "Gaming": "Video game news: big reveals, release dates and game-to-screen adaptations.", "Trailers": "Every new official trailer the moment it drops, with what to look for.",
+             "Box Office": "Opening weekends, records and presales.", "Awards": "Oscars, Globes, Emmys and the whole awards season."}
+
+
+def category_page(c, arts):
+    items = [a for a in arts if a["category"] == c]
+    return listing(f"{E(c)} <em>news</em>" if c != "Trailers" else "New <em>trailers</em>", "Category", CAT_INTRO.get(c, f"The latest {c} stories."), items, cat_url(c),
+                   f"{c} News" if c != "Trailers" else "New Movie & TV Trailers", f"{CAT_INTRO.get(c, '')} Fast, sourced {c.lower()} news from Snackable PR.".strip(),
+                   nav=cat_url(c), crumbs=[("Home", "/"), (c, cat_url(c))])
+
+
+def topic_page(t, arts):
+    items = [a for a in arts if t in a.get("tags", [])]
+    return listing(E(t), "Topic", f"Every Snackable PR story about {t}, newest first.", items, tag_url(t), f"{t}: News & Updates",
+                   f"All the latest {t} news: updates, numbers and reactions, sourced and explained by Snackable PR.", crumbs=[("Home", "/"), ("Topics", "/topics/"), (t, tag_url(t))])
+
+
+def topics_index(arts):
+    from collections import Counter
+    cnt = Counter(t for a in arts for t in a.get("tags", []))
+    chips = "".join(f'<a class="chip" href="{tag_url(t)}">{E(t)} <span class="n">{n}</span></a>' for t, n in sorted(cnt.items(), key=lambda x: (-x[1], x[0])))
+    body = f'<div class="wrap"><header class="listhead"><span class="kicker">Topics</span><h1 class="display">Every <em>topic</em></h1><p>Movies, shows, games and people we cover.</p></header><div class="topics">{chips}</div></div>{follow_band()}'
+    return page("Topics", body, path="/topics/", desc="Browse Snackable PR stories by movie, show, game and person.")
 
 
 def article(a, arts):
@@ -219,6 +268,13 @@ def article(a, arts):
     srcs = f'<section class="sources"><h3>Sources</h3><ul>{srcs}</ul></section>' if srcs else ""
     take = f'<section class="take"><div><h2 class="display">Our take</h2><p>{inline(a["take"])}</p></div></section>' if a.get("take") else ""
     cred = f'<figcaption>{E(a["image_credit"])}</figcaption>' if a.get("image_credit") else ""
+    kp = a.get("key_points") or []
+    short = f'<section class="short"><h2 class="kicker">The short version</h2><ul>{"".join(f"<li>{inline(x)}</li>" for x in kp)}</ul></section>' if kp else ""
+    faq = a.get("faq") or []
+    faq_h = f'<section class="faq"><h2 class="display">Quick <em>answers</em></h2>{"".join(f"<details><summary>{E(q.get(chr(113)))}</summary><p>{inline(q.get(chr(97)))}</p></details>" for q in faq)}</section>' if faq else ""
+    tags = a.get("tags") or []
+    tags_h = f'<nav class="tags" aria-label="Topics">{"".join(f"<a class=chip href={tag_url(t)}>{E(t)}</a>" for t in tags)}</nav>' if tags else ""
+    upd = f'<span>Updated <time datetime="{a["_u"].isoformat()}">{nice_date(a["_u"])}</time></span>' if (a["_u"] - a["_d"]).total_seconds() > 3600 else ""
     vid = yt_id(a); alt = E(a.get("image_alt") or plain(a["title"]))
     hero = (f'<figure class="hero"><div class="video" data-id="{vid}"><button type="button" aria-label="Play trailer" style="background-image:url({E(img_url(a))})"><span>▶</span></button></div>'
             f'<figcaption>Official trailer{" · " + E(a["image_credit"].replace("Image: ", "")) if a.get("image_credit") else ""}</figcaption></figure>'
@@ -226,29 +282,37 @@ def article(a, arts):
            f'<figure class="hero"><img src="{E(img_url(a))}" alt="{alt}" width="1600" height="900" fetchpriority="high">{cred}</figure>'
 
     more = [x for x in arts if x["slug"] != a["slug"]]
-    same = [x for x in more if x["category"] == a["category"]][:3]
+    same = [x for x in more if set(x.get("tags", [])) & set(tags)][:3]
+    same += [x for x in more if x["category"] == a["category"] and x not in same][:3 - len(same)]
     more = (same + [x for x in more if x not in same])[:3]
     more_h = f'<div class="wrap more"><div class="sec"><h2 class="display">Keep <i>snacking</i></h2></div><div class="grid">{"".join(card(x) for x in more)}</div></div>' if more else ""
     share = f"""<div class="share"><a class="icon-btn" href="https://x.com/intent/post?url={E(SITE['base_url'] + url)}&text={E(plain(a['title']))}" target="_blank" rel="noopener" aria-label="Share on X">{icon('x')}</a>
 <button class="icon-btn" type="button" aria-label="Copy link" onclick="navigator.share?navigator.share({{url:location.href,title:document.title}}):navigator.clipboard.writeText(location.href).then(()=>{{this.style.background='#FFD23F'}})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 13.4a1 1 0 0 1 0-1.4l3.5-3.5a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0Zm-2.8 6.4a4.5 4.5 0 0 1-3.2-7.7l2.5-2.5a1 1 0 1 1 1.4 1.4L6 13.5a2.5 2.5 0 0 0 3.5 3.5l2.5-2.5a1 1 0 1 1 1.4 1.4L11 18.5a4.5 4.5 0 0 1-3.2 1.3Zm8.3-5.8a1 1 0 0 1-.7-1.7L18 9.8A2.5 2.5 0 0 0 14.5 6.3L12 8.8a1 1 0 1 1-1.4-1.4L13.1 5a4.5 4.5 0 1 1 6.3 6.3L17 13.7a1 1 0 0 1-.9.3Z"/></svg></button></div>"""
     body = f"""<article>
-<header class="article"><a class="kicker" href="/#{E(a['category'].lower().replace(' ', '-'))}">{E(a['category'])}</a>
+<header class="article"><a class="kicker" href="{cat_url(a['category'])}">{E(a['category'])}</a>
 <h1 class="display">{title_html(a['title'])}</h1><p class="dek">{E(a['dek'])}</p>
 <div class="byline"><img src="/assets/icon-180.png" alt="" width="38" height="38"><div><strong>Snackable PR Newsroom</strong>
-<div class="meta"><span><time datetime="{a['_d'].isoformat()}">{nice_date(a['_d'])}</time></span><span>{read_time(a)} min read</span></div></div>{share}</div></header>
-{hero}
+<div class="meta"><span><time datetime="{a['_d'].isoformat()}">{nice_date(a['_d'])}</time></span>{upd}<span>{read_time(a)} min read</span></div></div>{share}</div></header>
+{hero}{short}
 <div class="prose">{markdown(a['body'])}</div>
-{take}{watch}{srcs}
+{faq_h}{take}{watch}{srcs}{tags_h}
 <section class="tipbox"><div><b class="display">Know something we don't?</b><span>Send us a story tip or press release. We read every one.</span></div><a class="btn" href="/contact/#tip">Send a tip →</a></section>
 </article>{more_h}{follow_band()}"""
-    ld = {"@context": "https://schema.org", "@type": "NewsArticle", "headline": plain(a["title"])[:110], "description": a["dek"],
+    ld = {"@context": "https://schema.org", "@type": "NewsArticle", "headline": seo_title(a)[:110], "alternativeHeadline": plain(a["title"]), "description": a["dek"],
+          "articleSection": a["category"], "keywords": tags, "about": [{"@type": "Thing", "name": t} for t in tags], "inLanguage": "en-US",
+          "wordCount": len(re.findall(r"\w+", a["body"])), "isAccessibleForFree": True,
+          "citation": [s["url"] for s in a.get("sources", []) if s.get("url")],
+          "speakable": {"@type": "SpeakableSpecification", "cssSelector": [".article h1", ".article .dek", ".short"]},
           "datePublished": a["_d"].isoformat(), "dateModified": a["_u"].isoformat(), "image": [SITE["base_url"].rstrip("/") + img_url(a)],
           "author": {"@type": "Organization", "name": SITE["name"], "url": SITE["base_url"]},
-          "publisher": {"@type": "Organization", "name": SITE["name"], "logo": {"@type": "ImageObject", "url": SITE["base_url"].rstrip("/") + "/assets/icon-512.png"}},
+          "publisher": {"@type": "NewsMediaOrganization", "@id": SITE["base_url"] + "/#org", "name": SITE["name"], "logo": {"@type": "ImageObject", "url": ABS("/assets/icon-512.png")}},
           "mainEntityOfPage": SITE["base_url"].rstrip("/") + url}
     if vid: ld["video"] = {"@type": "VideoObject", "name": plain(a["title"]), "description": a["dek"], "thumbnailUrl": SITE["base_url"].rstrip("/") + img_url(a), "uploadDate": a["_d"].isoformat(), "embedUrl": f"https://www.youtube-nocookie.com/embed/{vid}"}
-    head = f'<meta property="article:published_time" content="{a["_d"].isoformat()}">'
-    return page(plain(a["title"]), body, desc=a["dek"], path=url, image=img_url(a), kind="article", extra_head=head, ld=ld)
+    lds = [ld, breadcrumbs([("Home", "/"), (a["category"], cat_url(a["category"])), (seo_title(a), url)])]
+    if faq: lds.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q["q"], "acceptedAnswer": {"@type": "Answer", "text": re.sub(r"[*_]", "", q["a"])}} for q in faq]})
+    head = (f'<meta property="article:published_time" content="{a["_d"].isoformat()}"><meta property="article:modified_time" content="{a["_u"].isoformat()}">'
+            f'<meta property="article:section" content="{E(a["category"])}">' + "".join(f'<meta property="article:tag" content="{E(t)}">' for t in tags))
+    return page(plain(a["title"]), body, desc=a.get("meta_description") or a["dek"], path=url, image=img_url(a), kind="article", extra_head=head, ld=lds, doc_title=seo_title(a))
 
 
 def links(arts):
@@ -265,9 +329,11 @@ def links(arts):
 def about():
     body = f"""<section class="page"><span class="kicker">About</span><h1 class="display">Entertainment news, <em>bite-sized.</em></h1>
 <p>Snackable PR serves up the biggest film, TV and gaming stories as fast, punchy posts and reels, then goes deeper here: the numbers, the context and what it means.</p>
-<p>Every story credits and links the outlets that reported it first. Spotted a mistake? Message us on any of our socials and we'll fix it.</p>
+<h2 class="display" id="standards" style="font-size:38px;margin-top:40px">Editorial <em>standards</em></h2>
+<p>Every story is checked against at least one tier-1 trade outlet (Variety, Deadline, The Hollywood Reporter, IndieWire, Rolling Stone) or an official studio, network or publisher announcement, and we link those sources at the end of each article. Quotes are reproduced exactly. Opinion is kept to the clearly labeled "Our take" box.</p>
+<p>We don't publish unconfirmed rumors as fact. If we get something wrong, we correct it on the page and note the update time. Spotted a mistake? <a href="/contact/">Tell us</a> and we'll fix it fast.</p>
 <div class="socials" style="margin-top:28px">{socials()}</div></section>"""
-    return page("About", body, path="/about/", nav="/about/")
+    return page("About", body, path="/about/", nav="/about/", ld=[org_ld(), {"@context": "https://schema.org", "@type": "AboutPage", "url": ABS("/about/"), "name": "About Snackable PR"}], desc="Who we are and how Snackable PR reports film, TV and gaming news: sourcing, corrections and editorial standards.")
 
 
 def contact():
@@ -324,11 +390,38 @@ def feed(arts):
 <description>{E(SITE['tagline'])}</description><language>en-us</language>{items}</channel></rss>"""
 
 
-def sitemap(arts):
+def sitemap(arts, extra):
     b = SITE["base_url"].rstrip("/")
-    urls = [("/", None), ("/links/", None), ("/about/", None), ("/contact/", None)] + [(f"/news/{a['slug']}/", a["_u"]) for a in arts]
-    return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(
-        f"<url><loc>{b}{u}</loc>" + (f"<lastmod>{d.date().isoformat()}</lastmod>" if d else "") + "</url>" for u, d in urls) + "</urlset>"
+    latest = arts[0]["_u"] if arts else None
+    urls = [("/", latest), ("/links/", latest), ("/about/", None), ("/contact/", None), ("/topics/", latest)] + [(u, d) for u, d in extra] + [(f"/news/{a['slug']}/", a["_u"]) for a in arts]
+    def img(u):
+        a = next((x for x in arts if u == f"/news/{x['slug']}/"), None)
+        return f"<image:image><image:loc>{E(ABS(img_url(a)))}</image:loc></image:image>" if a else ""
+    return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' + "".join(
+        f"<url><loc>{b}{u}</loc>" + (f"<lastmod>{d.isoformat()}</lastmod>" if d else "") + img(u) + "</url>" for u, d in urls) + "</urlset>"
+
+
+def news_sitemap(arts):
+    now = dt.datetime.now(dt.timezone.utc)
+    recent = [a for a in arts if (now - a["_d"]).total_seconds() < 2 * 86400][:1000]
+    return ('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">' + "".join(
+        f"<url><loc>{ABS('/news/' + a['slug'] + '/')}</loc><news:news><news:publication><news:name>{E(SITE['name'])}</news:name><news:language>en</news:language></news:publication>"
+        f"<news:publication_date>{a['_d'].isoformat()}</news:publication_date><news:title>{E(seo_title(a))}</news:title></news:news></url>" for a in recent) + "</urlset>")
+
+
+def robots():
+    b = SITE["base_url"].rstrip("/")
+    bots = ["Googlebot", "Googlebot-News", "Google-Extended", "Bingbot", "OAI-SearchBot", "ChatGPT-User", "GPTBot", "PerplexityBot", "Perplexity-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "Applebot", "Applebot-Extended", "DuckDuckBot", "Amazonbot", "meta-externalagent", "CCBot"]
+    return "".join(f"User-agent: {x}\nAllow: /\n\n" for x in bots) + f"User-agent: *\nAllow: /\n\nSitemap: {b}/sitemap.xml\nSitemap: {b}/news-sitemap.xml\n"
+
+
+def llms(arts):
+    b = SITE["base_url"].rstrip("/")
+    lines = [f"# {SITE['name']}", "", f"> {SITE['description']}", "",
+             "Snackable PR publishes short, sourced deep dives on film, TV and gaming news, each linking the trade outlets or official announcements it relies on. Opinion appears only in a labeled 'Our take' section.", "",
+             "## Sections", "", *[f"- [{c} news]({b}{cat_url(c)})" for c in CORE_CATS], f"- [All topics]({b}/topics/)", f"- [About and editorial standards]({b}/about/)", f"- [Contact, press and tips]({b}/contact/)", f"- [RSS feed]({b}/feed.xml)", "",
+             "## Latest stories", "", *[f"- [{seo_title(a)}]({b}/news/{a['slug']}/): {a['dek']}" for a in arts[:60]]]
+    return "\n".join(lines) + "\n"
 
 
 def write(out, rel, text):
@@ -357,8 +450,21 @@ def main():
     write(o.out, "contact/index.html", contact())
     write(o.out, "404.html", notfound())
     write(o.out, "feed.xml", feed(arts))
-    write(o.out, "sitemap.xml", sitemap(arts))
-    write(o.out, "robots.txt", f"User-agent: *\nAllow: /\nSitemap: {SITE['base_url'].rstrip('/')}/sitemap.xml\n")
+    cats = CORE_CATS + sorted({a["category"] for a in arts} - set(CORE_CATS))
+    extra = []
+    for c in cats:
+        write(o.out, cat_url(c).strip("/") + "/index.html", category_page(c, arts))
+        items = [a for a in arts if a["category"] == c]; extra.append((cat_url(c), items[0]["_u"] if items else None))
+    tags = sorted({t for a in arts for t in a.get("tags", [])})
+    for t in tags:
+        write(o.out, tag_url(t).strip("/") + "/index.html", topic_page(t, arts))
+        extra.append((tag_url(t), max(a["_u"] for a in arts if t in a.get("tags", []))))
+    write(o.out, "topics/index.html", topics_index(arts))
+    write(o.out, "sitemap.xml", sitemap(arts, extra))
+    write(o.out, "news-sitemap.xml", news_sitemap(arts))
+    write(o.out, "robots.txt", robots())
+    write(o.out, "llms.txt", llms(arts))
+    if SITE.get("indexnow_key"): write(o.out, f"{SITE['indexnow_key']}.txt", SITE["indexnow_key"])
     write(o.out, "_headers", "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/img/*\n  Cache-Control: public, max-age=604800\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n")
     write(o.out, "_redirects", "/link /links/ 301\n/bio /links/ 301\n")
     print(f"built {len(arts)} articles, {len(imgs)} images -> {o.out}")

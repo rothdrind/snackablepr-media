@@ -21,6 +21,17 @@ image_alt, image_credit ("Image: Studio"), focus_y (0..1), slug and date optiona
 Body markdown-lite: blank-line paragraphs, `## Heading`, `> quote`, `- list`, `1. list`,
 `!stat VALUE | label` (consecutive lines make a stat row), `**bold**`, `*italic*`, `[text](url)`.
 
+## SEO + AEO fields (fill on every article)
+- `seo_title` (50-65 chars): the searchable headline with full names, e.g. "South Park Drops 'South America' Name for Season 30, Returning in 2027".
+  `title` stays the punchy on-page headline. Put the main entity first.
+- `tags`: 2-6 entities exactly as people search them ("Avengers: Doomsday", "Marvel Studios", "Robert Downey Jr.", "GTA 6").
+  Reuse existing tag spellings (see site/content/articles/*.json) so topic pages grow. Each tag gets a /topics/ page.
+- `key_points`: 3 bullet facts, each one complete sentence answering who/what/when. Answer engines quote these.
+- `faq`: 2-4 questions people actually ask ("When does X come out?", "Where to stream X?", "Who plays X?") with
+  1-2 sentence factual answers. Builds FAQPage schema.
+- First paragraph answers the headline directly. Use the full title of every movie/show/game at least once.
+- Link to our own earlier stories on the same topic with [text](/news/<slug>/) when relevant.
+
 ## Trailer drops
 Every official trailer we post also gets a page: category "Trailers", `trailer` = the studio's official YouTube URL.
 The page embeds YouTube's own player (click to play, youtube-nocookie); we never host trailer video files.

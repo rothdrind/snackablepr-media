@@ -11,6 +11,7 @@ spec.json keys (see site/README.md for the writing rules):
   take (optional, 1-3 sentences, our opinion), sources [{name,url}], social {instagram,tiktok,x,youtube},
   image_src (local path or https URL of a CLEAN photo, no baked-in text; >= 1600px wide ideally), image_alt, image_credit,
   focus_y (optional 0..1, vertical crop focus, default 0.35), slug (optional), date (optional ISO, default now).
+  SEO/AEO (see README): seo_title, tags [entities], key_points [3 bullets], faq [{q,a}], meta_description (optional).
   TRAILER DROPS: category "Trailers" + trailer (official YouTube URL or 11-char id from the studio's channel). The page
   embeds the official video (click to play); image_src may be omitted (uses the trailer's YouTube thumbnail).
 Pushes to the repo's CURRENT branch (each session's own claude/* branch is fine).
@@ -74,6 +75,9 @@ if S.get("trailer") and not S.get("image_src"):
     S["image_src"] = f"https://i.ytimg.com/vi/{vid}/maxresdefault.jpg"
 for k in ("title", "dek", "category", "body", "sources", "image_src"):
     if not S.get(k): sys.exit(f"spec missing {k}")
+for k in ("seo_title", "tags", "key_points"):
+    if not S.get(k): print(f"warning: no {k} (SEO): see README", file=sys.stderr)
+if S.get("seo_title") and len(S["seo_title"]) > 70: print("warning: seo_title over 70 chars gets cut in Google", file=sys.stderr)
 if len(re.findall(r"\w+", S["body"])) < (100 if S.get("trailer") else 150): sys.exit("body too short: a deep dive needs 250-700 words (trailer drops 120-400)")
 slug = S.get("slug") or re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", re.sub(r"[*'’]", "", S["title"].lower()))).strip("-")[:70].rstrip("-")
 if os.path.exists(os.path.join(C, "articles", slug + ".json")) and not S.get("slug"): slug += now.strftime("-%m%d")
@@ -91,7 +95,7 @@ hero, thumb = os.path.join(C, "img", slug + ".jpg"), os.path.join(C, "img", slug
 crop(1600, 900).save(hero, quality=84, optimize=True, progressive=True)
 crop(640, 400).save(thumb, quality=80, optimize=True, progressive=True)
 
-a = {k: S[k] for k in ("title", "dek", "category", "body", "take", "sources", "social", "image_alt", "image_credit", "trailer") if S.get(k)}
+a = {k: S[k] for k in ("title", "dek", "category", "body", "take", "sources", "social", "image_alt", "image_credit", "trailer", "seo_title", "meta_description", "tags", "key_points", "faq") if S.get(k)}
 a.update(slug=slug, date=S.get("date") or now.isoformat().replace("+00:00", "Z"), image=slug + ".jpg")
 ap_ = os.path.join(C, "articles", slug + ".json")
 json.dump(a, open(ap_, "w"), indent=1, ensure_ascii=False)
