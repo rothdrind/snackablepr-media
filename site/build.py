@@ -127,7 +127,7 @@ def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_
     desc = desc or SITE["tagline"]; image = image or "/assets/icon-512.png"
     image_abs = image if image.startswith("http") else SITE["base_url"].rstrip("/") + image
     full = title if title == SITE["name"] else f"{title} | {SITE['name']}"
-    navl = [("/", "Latest"), ("/#film", "Film"), ("/#tv", "TV"), ("/#gaming", "Gaming"), ("/#trailers", "Trailers"), ("/about/", "About")]
+    navl = [("/", "Latest"), ("/#film", "Film"), ("/#tv", "TV"), ("/#gaming", "Gaming"), ("/#trailers", "Trailers"), ("/about/", "About"), ("/contact/", "Contact")]
     navh = "".join(f'<a href="{h}"' + (' aria-current="page"' if nav == h else "") + f">{t}</a>" for h, t in navl)
     ldj = f'<script type="application/ld+json">{json.dumps(ld)}</script>' if ld else ""
     return f"""<!doctype html>
@@ -148,10 +148,12 @@ def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap"><a class="brand" href="/" aria-label="{E(SITE['name'])} home">Snackable PR</a>
-<nav class="nav" aria-label="Main">{navh}<a class="cta keep" href="/links/">Follow</a></nav></div></header>
+<nav class="nav" id="nav" aria-label="Main">{navh}</nav><a class="cta" href="/links/">Follow</a>
+<button class="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav"><span></span><span></span></button></div></header>
+<script>{{const m=document.querySelector('.menu'),n=document.getElementById('nav');m.addEventListener('click',()=>{{const o=m.getAttribute('aria-expanded')!='true';m.setAttribute('aria-expanded',o);n.classList.toggle('open',o)}});n.addEventListener('click',e=>{{if(e.target.tagName=='A'){{m.setAttribute('aria-expanded','false');n.classList.remove('open')}}}})}}</script>
 <main id="main">{body}</main>
 <footer class="foot"><div class="wrap"><span>© {dt.date.today().year} {E(SITE['name'])}. Entertainment news, bite-sized.</span>
-<nav><a href="/links/">Links</a><a href="/about/">About</a><a href="/feed.xml">RSS</a></nav></div></footer>
+<nav><a href="/contact/">Contact</a><a href="/contact/#tip">Send a tip</a><a href="/links/">Links</a><a href="/about/">About</a><a href="/feed.xml">RSS</a></nav></div></footer>
 </body></html>"""
 
 
@@ -237,6 +239,7 @@ def article(a, arts):
 {hero}
 <div class="prose">{markdown(a['body'])}</div>
 {take}{watch}{srcs}
+<section class="tipbox"><div><b class="display">Know something we don't?</b><span>Send us a story tip or press release. We read every one.</span></div><a class="btn" href="/contact/#tip">Send a tip →</a></section>
 </article>{more_h}{follow_band()}"""
     ld = {"@context": "https://schema.org", "@type": "NewsArticle", "headline": plain(a["title"])[:110], "description": a["dek"],
           "datePublished": a["_d"].isoformat(), "dateModified": a["_u"].isoformat(), "image": [SITE["base_url"].rstrip("/") + img_url(a)],
@@ -267,6 +270,48 @@ def about():
     return page("About", body, path="/about/", nav="/about/")
 
 
+def contact():
+    key = SITE.get("web3forms_key", "")
+    reasons = [("press", "Press inquiry", "Media requests, interviews, press releases"),
+               ("tip", "Story tip or lead", "Something we should be covering"),
+               ("partner", "Partnerships", "Brands, studios, advertising, PR clients"),
+               ("other", "Something else", "Corrections, feedback, hello")]
+    opts = "".join(f'<label class="opt"><input type="radio" name="reason" value="{v}" id="r-{v}"{" checked" if i == 0 else ""}><span><b>{t}</b><small>{d}</small></span></label>' for i, (v, t, d) in enumerate(reasons))
+    note = "" if key else '<p class="formnote" id="offline">The form goes live shortly. Until then, DM us on Instagram or X.</p>'
+    body = f"""<section class="page contact"><span class="kicker">Contact</span><h1 class="display">Talk to <em>us.</em></h1>
+<p>Press inquiries, story tips, partnerships. Pick a topic and we'll get back to you.</p>{note}
+<form id="cf" novalidate data-key="{E(key)}">
+<fieldset class="opts"><legend>What's this about?</legend>{opts}</fieldset>
+<div class="row2"><label>Your name<input id="f-name" name="name" autocomplete="name" required></label>
+<label>Email<input id="f-email" name="email" type="email" autocomplete="email" required></label></div>
+<label id="org-wrap">Outlet or company <span class="opt-l">(optional)</span><input id="f-org" name="organization" autocomplete="organization"></label>
+<label>Link <span class="opt-l">(optional: article, press kit, trailer, socials)</span><input id="f-link" name="link" type="url" inputmode="url" placeholder="https://"></label>
+<label><span id="msg-l">Message</span><textarea id="f-msg" name="message" rows="6" required></textarea></label>
+<label class="check"><input type="checkbox" id="f-anon" name="keep_anonymous" value="yes"> Keep me anonymous if you use this tip</label>
+<input type="checkbox" name="botcheck" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button class="btn" type="submit" id="send">Send message →</button><p class="formmsg" id="fmsg" role="status" aria-live="polite"></p>
+</form></section>
+<script>
+{{const f=document.getElementById('cf'),m=document.getElementById('fmsg'),b=document.getElementById('send'),ml=document.getElementById('msg-l'),org=document.getElementById('org-wrap'),anon=document.querySelector('.check');
+const L={{press:'What do you need?',tip:'What’s the story?',partner:'Tell us about it',other:'Message'}};
+const sync=()=>{{const r=f.reason.value;ml.textContent=L[r];org.hidden=r=='tip';anon.hidden=r!='tip'}};
+f.querySelectorAll('[name=reason]').forEach(x=>x.addEventListener('change',sync));
+const h=location.hash.slice(1);if(L[h]){{document.getElementById('r-'+h).checked=true}}sync();
+f.addEventListener('submit',async e=>{{e.preventDefault();m.className='formmsg';
+for(const id of ['f-name','f-email','f-msg']){{const el=document.getElementById(id);if(!el.value.trim()||!el.checkValidity()){{m.textContent='Please add your '+(id=='f-msg'?'message':id=='f-email'?'email address':'name')+'.';el.focus();return}}}}
+if(!f.dataset.key){{m.textContent='The form isn’t live yet. Please DM us on Instagram or X.';return}}
+const d=Object.fromEntries(new FormData(f));if(d.botcheck)return;
+const lab={{press:'Press inquiry',tip:'Story tip',partner:'Partnership',other:'Message'}}[d.reason];
+const payload={{access_key:f.dataset.key,subject:'[Snackable PR] '+lab+' from '+d.name,from_name:'snackablepr.com',topic:lab,name:d.name,email:d.email,organization:d.organization||'',link:d.link||'',message:d.message,keep_anonymous:d.keep_anonymous?'yes':'no',page:location.href}};
+b.disabled=true;b.textContent='Sending…';
+try{{const r=await fetch('https://api.web3forms.com/submit',{{method:'POST',headers:{{'Content-Type':'application/json',Accept:'application/json'}},body:JSON.stringify(payload)}});const j=await r.json();
+if(!j.success)throw new Error(j.message);f.reset();sync();m.className='formmsg ok';m.textContent='Got it, thanks! We’ll be in touch if it’s a fit.'}}
+catch(err){{m.className='formmsg err';m.textContent='That didn’t send. Please try again, or DM us on Instagram or X.'}}
+b.disabled=false;b.textContent='Send message →'}})}}
+</script>"""
+    return page("Contact", body, path="/contact/", desc="Press inquiries, story tips and partnerships for Snackable PR.", nav="/contact/")
+
+
 def notfound():
     return page("Not found", '<section class="page"><span class="kicker">404</span><h1 class="display">This one got <em>eaten.</em></h1><p>The page you wanted is gone or never existed.</p><p><a class="btn" href="/">Back to the latest →</a></p></section>', path="/404")
 
@@ -281,7 +326,7 @@ def feed(arts):
 
 def sitemap(arts):
     b = SITE["base_url"].rstrip("/")
-    urls = [("/", None), ("/links/", None), ("/about/", None)] + [(f"/news/{a['slug']}/", a["_u"]) for a in arts]
+    urls = [("/", None), ("/links/", None), ("/about/", None), ("/contact/", None)] + [(f"/news/{a['slug']}/", a["_u"]) for a in arts]
     return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(
         f"<url><loc>{b}{u}</loc>" + (f"<lastmod>{d.date().isoformat()}</lastmod>" if d else "") + "</url>" for u, d in urls) + "</urlset>"
 
@@ -309,6 +354,7 @@ def main():
     for a in arts: write(o.out, f"news/{a['slug']}/index.html", article(a, arts))
     write(o.out, "links/index.html", links(arts))
     write(o.out, "about/index.html", about())
+    write(o.out, "contact/index.html", contact())
     write(o.out, "404.html", notfound())
     write(o.out, "feed.xml", feed(arts))
     write(o.out, "sitemap.xml", sitemap(arts))
