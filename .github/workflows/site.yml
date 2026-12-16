@@ -1,0 +1,41 @@
+# Builds snackablepr.com from site/content on EVERY branch (posting sessions push articles to their
+# own claude/* branches) and publishes the static output to the "site-live" branch, which
+# Cloudflare Pages deploys. Runs every 10 minutes, on pushes to main, or by hand.
+name: site
+on:
+  schedule: [{cron: "*/10 * * * *"}]
+  push: {branches: [main], paths: ["site/**", ".github/workflows/site.yml"]}
+  workflow_dispatch:
+permissions: {contents: write}
+concurrency: {group: site, cancel-in-progress: false}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Collect content from all branches
+        run: |
+          git fetch -q origin '+refs/heads/*:refs/remotes/origin/*'
+          mkdir -p /tmp/c; args=""
+          for ref in $(git for-each-ref --format='%(refname:short)' refs/remotes/origin); do
+            [ "$ref" = "origin/site-live" ] && continue
+            git cat-file -e "$ref:site/content" 2>/dev/null || continue
+            d="/tmp/c/$(echo "$ref" | tr '/' '_')"; mkdir -p "$d"
+            git archive "$ref" site/content | tar -x -C "$d"
+            args="$args --content $d/site/content"
+          done
+          echo "ARGS=$args" >> "$GITHUB_ENV"
+      - name: Build
+        run: python3 site/build.py --out /tmp/out $ARGS
+      - name: Publish to site-live
+        run: |
+          git config user.name "snackablepr-bot"; git config user.email "snackablepr-bot@users.noreply.github.com"
+          if git rev-parse -q --verify origin/site-live >/dev/null; then git worktree add -q /tmp/live origin/site-live; cd /tmp/live; git checkout -q -B site-live
+          else git worktree add -q --detach /tmp/live; cd /tmp/live; git checkout -q --orphan site-live; git rm -rqf . ; fi
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r /tmp/out/. .
+          git add -A
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -qm "site build $(date -u +%FT%TZ)"
+          git push -q origin site-live
