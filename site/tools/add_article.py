@@ -92,7 +92,16 @@ ap_ = os.path.join(C, "articles", slug + ".json")
 json.dump(a, open(ap_, "w"), indent=1, ensure_ascii=False)
 
 # validate: the build must succeed with this article
-r = subprocess.run([sys.executable, "-I", os.path.join(o.repo, "site", "build.py"), "--out", "/tmp/sp-site-check"], capture_output=True, text=True)
+builder = os.path.join(o.repo, "site", "build.py")
+if not os.path.exists(builder):  # this branch has no site code: borrow it from main (or the site branch)
+    import shutil, tarfile
+    shutil.rmtree("/tmp/sp-builder", ignore_errors=True); os.makedirs("/tmp/sp-builder")
+    for ref in ("origin/main", "origin/claude/project-thread-8byloz"):
+        git("fetch", "-q", "origin", ref.split("/", 1)[1], check=False)
+        r = subprocess.run(f"git -C {o.repo} archive FETCH_HEAD site | tar -x -C /tmp/sp-builder", shell=True, capture_output=True)
+        if os.path.exists("/tmp/sp-builder/site/build.py"): break
+    builder = "/tmp/sp-builder/site/build.py"
+r = subprocess.run([sys.executable, "-I", builder, "--out", "/tmp/sp-site-check", "--content", C], capture_output=True, text=True)
 if r.returncode: sys.exit("build failed:\n" + r.stderr[-800:])
 push(f"site: {slug}", [ap_, hero, thumb])
 print(f"https://snackablepr.com/news/{slug}/")
