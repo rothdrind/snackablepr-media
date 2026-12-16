@@ -35,7 +35,7 @@ jobs:
           else git worktree add -q --detach /tmp/live; cd /tmp/live; git checkout -q --orphan site-live; git rm -rqf . ; fi
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           mkdir public; cp -r /tmp/out/. public/
-          printf '%s\n' '{' '  "name": "snackablepr",' '  "compatibility_date": "2026-12-01",' '  "assets": {"directory": "./public", "not_found_handling": "404-page", "html_handling": "auto-trailing-slash"}' '}' > wrangler.jsonc
+          printf '%s\n' '{' '  "name": "snackablepr",' '  "compatibility_date": "2026-12-01",' '  "workers_dev": true,' '  "preview_urls": false,' '  "assets": {"directory": "./public", "not_found_handling": "404-page", "html_handling": "auto-trailing-slash"}' '}' > wrangler.jsonc
           git add -A
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git commit -qm "site build $(date -u +%FT%TZ)"
