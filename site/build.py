@@ -154,7 +154,7 @@ def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_
     image_abs = image if image.startswith("http") else SITE["base_url"].rstrip("/") + image
     t0 = doc_title or title
     full = t0 if t0 == SITE["name"] else f"{t0} | {SITE['name']}"
-    navl = [("/", "Latest")] + [(cat_url(c), c) for c in CORE_CATS] + [("/about/", "About"), ("/contact/", "Contact")]
+    navl = [("/", "Latest")] + [(cat_url(c), c) for c in CORE_CATS] + [("/guides/", "Guides"), ("/about/", "About"), ("/contact/", "Contact")]
     navh = "".join(f'<a href="{h}"' + (' aria-current="page"' if nav == h else "") + f">{t}</a>" for h, t in navl)
     lds = ld if isinstance(ld, list) else ([ld] if ld else [])
     ldj = "".join(f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in lds)
@@ -182,7 +182,7 @@ def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_
 <script>{{const m=document.querySelector('.menu'),n=document.getElementById('nav');m.addEventListener('click',()=>{{const o=m.getAttribute('aria-expanded')!='true';m.setAttribute('aria-expanded',o);n.classList.toggle('open',o)}});n.addEventListener('click',e=>{{if(e.target.tagName=='A'){{m.setAttribute('aria-expanded','false');n.classList.remove('open')}}}})}}</script>
 <main id="main">{body}</main>
 <footer class="foot"><div class="wrap"><span>© {dt.date.today().year} {E(SITE['name'])}. Entertainment news, bite-sized.</span>
-<nav><a href="/topics/">Topics</a><a href="/contact/">Contact</a><a href="/contact/#tip">Send a tip</a><a href="/links/">Links</a><a href="/about/">About</a><a href="/feed.xml">RSS</a></nav></div></footer>
+<nav><a href="/guides/">Guides</a><a href="/topics/">Topics</a><a href="/contact/">Contact</a><a href="/contact/#tip">Send a tip</a><a href="/links/">Links</a><a href="/about/">About</a><a href="/feed.xml">RSS</a></nav></div></footer>
 </body></html>"""
 
 
@@ -194,6 +194,42 @@ def card(a, lead=False):
 <div class="meta"><span>{nice_date(a['_d'])}</span><span>{read_time(a)} min read</span></div></a>"""
 
 
+def hub_img(h, arts):
+    if h.get("image"): return f"/img/{h['image']}"
+    pic = next((a for a in arts if a["slug"] == h.get("image_from")), None) or next((a for a in arts if h["tag"] in a.get("tags", [])), None)
+    if pic: return img_url(pic)
+    v = yt_id(h)
+    return f"https://i.ytimg.com/vi/{v}/maxresdefault.jpg" if v else "/assets/icon-512.png"
+
+
+def hub_date(h):
+    try: return dt.datetime.fromisoformat(h["trailer_date"] + "T17:00:00").replace(tzinfo=dt.timezone.utc)
+    except Exception: return h["_u"]
+
+
+def guide_card(h, arts, trailer=False):
+    kick = "Guide · Trailer" if trailer else "Guide"
+    play = '<span class="play" aria-hidden="true">▶ Trailer</span>' if yt_id(h) else ""
+    href = tag_url(h["tag"]) + ("#trailer" if trailer and yt_id(h) else "")
+    meta = f'<span>{nice_date(hub_date(h))}</span><span>Official trailer</span>' if trailer else f'<span>Updated {nice_date(h["_u"])}</span>'
+    return f"""<a class="card" href="{href}">
+<div class="media">{play}<img src="{E(hub_img(h, arts))}" alt="{E(h.get('image_alt') or plain(h['title']))}" loading="lazy" width="640" height="360"></div>
+<span class="kicker">{kick}</span><h3 class="display">{title_html(h['title'])}</h3><p>{E(h.get('dek', ''))}</p>
+<div class="meta">{meta}</div></a>"""
+
+
+def guides_page(arts):
+    hs = sorted(HUBS.values(), key=lambda h: h["_u"], reverse=True)
+    grid = "".join(guide_card(h, arts) for h in hs) or '<p class="meta">Guides coming soon.</p>'
+    body = f"""<div class="wrap"><header class="listhead"><span class="kicker">Guides</span><h1 class="display">Movie &amp; TV <em>guides</em></h1><p>Release dates, cast, box office, reviews, awards and the official trailer for the biggest titles, kept up to date.</p></header>
+<div class="grid">{grid}</div></div>{follow_band()}"""
+    ld = [{"@context": "https://schema.org", "@type": "CollectionPage", "name": "Movie & TV Guides", "url": ABS("/guides/"), "description": "Evergreen Snackable PR guides to the biggest movies, shows and games.",
+           "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": ABS(tag_url(h["tag"]))} for i, h in enumerate(hs)]}},
+          breadcrumbs([("Home", "/"), ("Guides", "/guides/")])]
+    return page("Movie & TV Guides", body, path="/guides/", nav="/guides/", ld=ld, desc="Everything to know about the biggest movies, shows and games: release dates, cast, box office, awards and official trailers.",
+                image=hub_img(hs[0], arts) if hs else None)
+
+
 def follow_band():
     return f"""<section class="band"><div class="wrap"><div><h2 class="display">Get the snack before the meal.</h2>
 <p>Breaking film, TV and gaming news in seconds, every day.</p></div><div class="socials">{socials()}</div></div></section>"""
@@ -203,6 +239,12 @@ def ticker(arts):
     if not arts: return ""
     items = "".join(f'<a href="/news/{a["slug"]}/"><b>{E(a["category"])}</b>{E(plain(a["title"]))}</a>' for a in arts[:8])
     return f'<div class="ticker" aria-label="Latest headlines"><div class="track">{items}{items.replace("<a ", "<a tabindex=\"-1\" aria-hidden=\"true\" ")}</div></div>'
+
+
+def home_guides(arts):
+    hs = sorted(HUBS.values(), key=lambda h: h["_u"], reverse=True)[:4]
+    if not hs: return ""
+    return f'<div class="sec"><h2 class="display">Movie <i>guides</i></h2><a class="chip" href="/guides/">All {len(HUBS)} guides →</a></div><div class="grid">{"".join(guide_card(h, arts) for h in hs)}</div>'
 
 
 def home(arts):
@@ -218,7 +260,7 @@ def home(arts):
 <div><span class="kicker">{E(lead['category'])} · Latest</span><h1 class="display">{title_html(lead['title'])}</h1><p>{E(lead['dek'])}</p>
 <div class="meta" style="margin-bottom:20px"><span>{nice_date(lead['_d'])}</span><span>{read_time(lead)} min read</span></div>
 <span class="btn">Read the story →</span></div></a>
-<div class="sec"><h2 class="display">The <i>feed</i></h2><nav class="filters" aria-label="Categories">{chips}</nav></div>
+{home_guides(arts)}<div class="sec"><h2 class="display">The <i>feed</i></h2><nav class="filters" aria-label="Categories">{chips}</nav></div>
 <div class="grid">{''.join(card(a) for a in rest[:30])}</div></div>
 {follow_band()}"""
     ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": SITE["name"], "url": SITE["base_url"], "description": SITE["tagline"], "publisher": {"@id": SITE["base_url"] + "/#org"}}, org_ld()]
@@ -233,8 +275,8 @@ def org_ld():
             "contactPoint": {"@type": "ContactPoint", "contactType": "press", "url": ABS("/contact/")}}
 
 
-def listing(title_h, kicker, intro, items, path, doc_title, desc, nav=None, crumbs=None):
-    grid = "".join(card(a) for a in items) or '<p class="meta">No stories here yet. New ones land every day.</p>'
+def listing(title_h, kicker, intro, items, path, doc_title, desc, nav=None, crumbs=None, grid_html=None):
+    grid = grid_html or "".join(card(a) for a in items) or '<p class="meta">No stories here yet. New ones land every day.</p>'
     body = f"""<div class="wrap"><header class="listhead"><span class="kicker">{E(kicker)}</span><h1 class="display">{title_h}</h1><p>{E(intro)}</p></header>
 <div class="grid">{grid}</div></div>{follow_band()}"""
     ld = [{"@context": "https://schema.org", "@type": "CollectionPage", "name": doc_title, "url": ABS(path), "description": desc,
@@ -254,6 +296,12 @@ CAT_INTRO = {"Film": "Movie news, box office records, casting and release dates.
 
 def category_page(c, arts):
     items = [a for a in arts if a["category"] == c]
+    if c == "Trailers":
+        mixed = [(a["_d"], card(a)) for a in items] + [(hub_date(h), guide_card(h, arts, trailer=True)) for h in HUBS.values() if yt_id(h) and yt_id(h) not in {yt_id(x) for x in items}]
+        mixed.sort(key=lambda x: x[0], reverse=True)
+        return listing("New <em>trailers</em>", "Category", CAT_INTRO["Trailers"], items, cat_url(c), "New Movie & TV Trailers",
+                       f"{CAT_INTRO['Trailers']} Fast, sourced trailer news from Snackable PR.", nav=cat_url(c), crumbs=[("Home", "/"), (c, cat_url(c))],
+                       grid_html="".join(h for _, h in mixed))
     return listing(f"{E(c)} <em>news</em>" if c != "Trailers" else "New <em>trailers</em>", "Category", CAT_INTRO.get(c, f"The latest {c} stories."), items, cat_url(c),
                    f"{c} News" if c != "Trailers" else "New Movie & TV Trailers", f"{CAT_INTRO.get(c, '')} Fast, sourced {c.lower()} news from Snackable PR.".strip(),
                    nav=cat_url(c), crumbs=[("Home", "/"), (c, cat_url(c))])
@@ -262,7 +310,7 @@ def category_page(c, arts):
 def topic_page(t, arts):
     items = [a for a in arts if t in a.get("tags", [])]
     h = HUBS.get(t)
-    crumbs = [("Home", "/"), ("Topics", "/topics/"), (t, tag_url(t))]
+    crumbs = [("Home", "/"), ("Guides", "/guides/") if t in HUBS else ("Topics", "/topics/"), (t, tag_url(t))]
     if not h:
         return listing(E(t), "Topic", f"Every Snackable PR story about {t}, newest first.", items, tag_url(t), f"{t}: News & Updates",
                        f"All the latest {t} news: updates, numbers and reactions, sourced and explained by Snackable PR.", crumbs=crumbs)
@@ -278,7 +326,7 @@ def topic_page(t, arts):
     halt = h.get("image_alt") or (pic.get("image_alt", "") if pic else "")
     hero = f'<figure class="hero"><img src="{E(himg)}" alt="{E(halt)}" width="1600" height="900">' + (f'<figcaption>{E(h["image_credit"])}</figcaption>' if h.get("image_credit") else "") + '</figure>' if himg else ""
     tvid = yt_id(h)
-    trailer_h = (f'<section class="trailer"><h2 class="display">Watch the <em>trailer</em></h2><figure class="hero"><div class="video" data-id="{tvid}"><button type="button" aria-label="Play {E(h.get("trailer_title") or "trailer")}" style="background-image:url({E(f"https://i.ytimg.com/vi/{tvid}/maxresdefault.jpg")})"><span>▶</span></button></div>'
+    trailer_h = (f'<section class="trailer" id="trailer"><h2 class="display">Watch the <em>trailer</em></h2><figure class="hero"><div class="video" data-id="{tvid}"><button type="button" aria-label="Play {E(h.get("trailer_title") or "trailer")}" style="background-image:url({E(f"https://i.ytimg.com/vi/{tvid}/maxresdefault.jpg")})"><span>▶</span></button></div>'
                  f'<figcaption>{E(h.get("trailer_title") or "Official trailer")}</figcaption></figure></section>' + PLAYER_JS) if tvid else ""
     body = f"""<article><header class="article"><span class="kicker">Guide · Updated <time datetime="{hu.isoformat()}">{nice_date(hu)}</time></span>
 <h1 class="display">{title_html(h['title'])}</h1><p class="dek">{E(h.get('dek', ''))}</p></header>{hero}
@@ -451,7 +499,7 @@ def feed(arts):
 def sitemap(arts, extra):
     b = SITE["base_url"].rstrip("/")
     latest = arts[0]["_u"] if arts else None
-    urls = [("/", latest), ("/links/", latest), ("/about/", None), ("/contact/", None), ("/topics/", latest)] + [(u, d) for u, d in extra] + [(f"/news/{a['slug']}/", a["_u"]) for a in arts]
+    urls = [("/", latest), ("/links/", latest), ("/about/", None), ("/contact/", None), ("/topics/", latest), ("/guides/", max([h["_u"] for h in HUBS.values()], default=None))] + [(u, d) for u, d in extra] + [(f"/news/{a['slug']}/", a["_u"]) for a in arts]
     def img(u):
         a = next((x for x in arts if u == f"/news/{x['slug']}/"), None)
         return f"<image:image><image:loc>{E(ABS(img_url(a)))}</image:loc></image:image>" if a else ""
@@ -519,6 +567,7 @@ def main():
         write(o.out, tag_url(t).strip("/") + "/index.html", topic_page(t, arts))
         extra.append((tag_url(t), max([a["_u"] for a in arts if t in a.get("tags", [])] + ([HUBS[t]["_u"]] if t in HUBS else []))))
     write(o.out, "topics/index.html", topics_index(arts))
+    write(o.out, "guides/index.html", guides_page(arts))
     write(o.out, "sitemap.xml", sitemap(arts, extra))
     write(o.out, "news-sitemap.xml", news_sitemap(arts))
     write(o.out, "robots.txt", robots())
