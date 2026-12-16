@@ -203,3 +203,23 @@ img{display:block;max-width:100%}
 .tipbox span{color:#cfcfcf;font-size:15px}
 .sec{flex-wrap:wrap;gap:12px}.sec h2{white-space:nowrap}
 .opts legend{padding:0}
+/* SEO blocks */
+.listhead{padding:44px 0 26px;max-width:760px}
+.listhead h1{font-size:clamp(46px,7vw,88px);margin:12px 0 10px}
+.listhead p{color:#cfcfcf;font-size:18px;margin:0}
+.short{max-width:720px;margin:8px auto 0;padding:0 20px}
+.short h2{margin:22px 0 10px}
+.short ul{margin:0;padding:18px 20px 18px 38px;background:var(--ink2);border:1px solid var(--line);border-radius:14px;font-size:17px;line-height:1.55}
+.short li{margin:6px 0}.short li::marker{color:var(--butter)}
+.faq{max-width:720px;margin:10px auto 0;padding:0 20px}
+.faq h2{font-size:34px;margin:24px 0 12px}
+.faq details{border-top:1px solid var(--line);padding:14px 0}
+.faq details:last-child{border-bottom:1px solid var(--line)}
+.faq summary{cursor:pointer;font-weight:700;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+.faq summary::after{content:"+";color:var(--butter);font-size:24px;line-height:1}
+.faq details[open] summary::after{content:"–"}
+.faq p{margin:10px 0 0;color:#dcdcdc;font-size:17px;line-height:1.6}
+.tags{max-width:720px;margin:22px auto 0;padding:0 20px;display:flex;gap:8px;flex-wrap:wrap}
+.topics{display:flex;gap:10px;flex-wrap:wrap;padding-bottom:60px}
+.chip .n{color:var(--mute);font-weight:600;margin-left:4px}
+.chip[aria-current=page]{background:#fff;color:var(--ink);border-color:#fff}
