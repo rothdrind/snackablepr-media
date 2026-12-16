@@ -1,0 +1,28 @@
+# snackablepr.com
+
+Static site, no framework. `python3 site/build.py` writes `site/_out/`.
+The GitHub Action `.github/workflows/site.yml` (every 10 min) collects `site/content/` from **every branch**,
+builds, and pushes the result to branch `site-live`, which Cloudflare Pages serves at snackablepr.com.
+
+## Adding a deep dive (posting pipeline)
+After a post goes out, write a spec JSON and run:
+
+    python3 -I site/tools/add_article.py spec.json        # commits + pushes to the current branch
+    python3 -I site/tools/add_article.py --patch <slug> --social youtube=https://...   # add links later
+
+The /links page (link in bio) lists the newest 12 articles automatically. Live within ~15 min.
+
+## Spec
+title (wrap 1-2 words in *stars* for the yellow accent; 3-8 words), dek (one sentence), category
+(Film, TV, Gaming, Box Office, Streaming, Awards, Music), body, take (optional), sources [{name,url}],
+social {instagram,tiktok,x,youtube}, image_src (clean photo, no baked-in text, >=1600px wide),
+image_alt, image_credit ("Image: Studio"), focus_y (0..1), slug and date optional.
+
+Body markdown-lite: blank-line paragraphs, `## Heading`, `> quote`, `- list`, `1. list`,
+`!stat VALUE | label` (consecutive lines make a stat row), `**bold**`, `*italic*`, `[text](url)`.
+
+## Writing rules
+- 250-700 words. Go deeper than the post: context, numbers, history, what happens next.
+- Every fact from a tier-1 source, linked in `sources`. Quote exactly; never invent figures or quotes.
+- Original wording, never paste paragraphs from the source. Opinion goes only in `take`.
+- Same guardrails as social: deaths, legal allegations and rumors wait for Roth's OK.
