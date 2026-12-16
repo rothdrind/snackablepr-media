@@ -4,7 +4,7 @@
 name: site
 on:
   schedule: [{cron: "*/10 * * * *"}]
-  push: {branches: [main], paths: ["site/**", ".github/workflows/site.yml"]}
+  push: {branches: [main, claude/project-thread-8byloz], paths: ["site/**", ".github/workflows/site.yml"]}
   workflow_dispatch:
 permissions: {contents: write}
 concurrency: {group: site, cancel-in-progress: false}
