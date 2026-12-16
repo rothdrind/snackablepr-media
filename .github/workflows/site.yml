@@ -1,0 +1,63 @@
+# Builds snackablepr.com from site/content on EVERY branch (posting sessions push articles to their
+# own claude/* branches) and publishes the static output to the "site-live" branch, which
+# Cloudflare deploys as a Worker with static assets (wrangler.jsonc at the root, site in public/). Runs every 10 minutes, on pushes to main, or by hand.
+name: site
+on:
+  schedule: [{cron: "*/10 * * * *"}]
+  push: {branches: [main, claude/project-thread-8byloz], paths: ["site/**", ".github/workflows/site.yml"]}
+  workflow_dispatch:
+permissions: {contents: write}
+concurrency: {group: site, cancel-in-progress: false}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Collect content from all branches
+        run: |
+          git fetch -q origin '+refs/heads/*:refs/remotes/origin/*'
+          mkdir -p /tmp/c; args=""
+          for ref in $(git for-each-ref --format='%(refname:short)' refs/remotes/origin); do
+            [ "$ref" = "origin/site-live" ] && continue
+            git cat-file -e "$ref:site/content" 2>/dev/null || continue
+            d="/tmp/c/$(echo "$ref" | tr '/' '_')"; mkdir -p "$d"
+            git archive "$ref" site/content | tar -x -C "$d"
+            args="$args --content $d/site/content"
+          done
+          echo "ARGS=$args" >> "$GITHUB_ENV"
+      - name: Build
+        run: python3 site/build.py --out /tmp/out $ARGS
+      - name: Publish to site-live
+        run: |
+          git config user.name "snackablepr-bot"; git config user.email "snackablepr-bot@users.noreply.github.com"
+          if git rev-parse -q --verify origin/site-live >/dev/null; then git worktree add -q /tmp/live origin/site-live; cd /tmp/live; git checkout -q -B site-live
+          else git worktree add -q --detach /tmp/live; cd /tmp/live; git checkout -q --orphan site-live; git rm -rqf . ; fi
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          mkdir public; cp -r /tmp/out/. public/
+          printf '%s\n' '{' '  "name": "snackablepr",' '  "compatibility_date": "2026-12-01",' '  "workers_dev": true,' '  "preview_urls": false,' '  "assets": {"directory": "./public", "not_found_handling": "404-page", "html_handling": "auto-trailing-slash"}' '}' > wrangler.jsonc
+          git add -A
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -qm "site build $(date -u +%FT%TZ)"
+          git push -q origin site-live
+          echo "PUSHED=1" >> "$GITHUB_ENV"
+      - name: Ping IndexNow (Bing, Yandex, Seznam...; Bing feeds ChatGPT and Copilot search)
+        if: env.PUSHED == '1'
+        run: |
+          python3 - <<'PY'
+          import json, re, subprocess, time, urllib.request
+          cfg = json.load(open("site/config.json")); key = cfg.get("indexnow_key"); base = cfg["base_url"].rstrip("/")
+          if not key: raise SystemExit
+          new = open("/tmp/out/sitemap.xml").read()
+          old = subprocess.run(["git", "show", "HEAD~1:public/sitemap.xml"], cwd="/tmp/live", capture_output=True, text=True).stdout
+          pairs = lambda x: dict(re.findall(r"<loc>([^<]+)</loc>(?:<lastmod>([^<]+)</lastmod>)?", x))
+          o, n = pairs(old), pairs(new)
+          urls = [u for u, d in n.items() if o.get(u, "missing") != d][:10000]
+          if not urls: print("nothing new"); raise SystemExit
+          time.sleep(150)  # let Cloudflare finish deploying
+          body = json.dumps({"host": base.split("//")[1], "key": key, "keyLocation": f"{base}/{key}.txt", "urlList": urls}).encode()
+          try:
+              r = urllib.request.urlopen(urllib.request.Request("https://api.indexnow.org/indexnow", body, {"Content-Type": "application/json; charset=utf-8"}), timeout=30)
+              print("IndexNow", r.status, len(urls), "urls")
+          except Exception as e: print("IndexNow failed (site may not be live yet):", e)
+          PY
