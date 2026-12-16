@@ -1,6 +1,6 @@
 # Builds snackablepr.com from site/content on EVERY branch (posting sessions push articles to their
 # own claude/* branches) and publishes the static output to the "site-live" branch, which
-# Cloudflare Pages deploys. Runs every 10 minutes, on pushes to main, or by hand.
+# Cloudflare deploys as a Worker with static assets (wrangler.jsonc at the root, site in public/). Runs every 10 minutes, on pushes to main, or by hand.
 name: site
 on:
   schedule: [{cron: "*/10 * * * *"}]
@@ -34,7 +34,8 @@ jobs:
           if git rev-parse -q --verify origin/site-live >/dev/null; then git worktree add -q /tmp/live origin/site-live; cd /tmp/live; git checkout -q -B site-live
           else git worktree add -q --detach /tmp/live; cd /tmp/live; git checkout -q --orphan site-live; git rm -rqf . ; fi
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp -r /tmp/out/. .
+          mkdir public; cp -r /tmp/out/. public/
+          printf '%s\n' '{' '  "name": "snackablepr",' '  "compatibility_date": "2026-12-01",' '  "assets": {"directory": "./public", "not_found_handling": "404-page", "html_handling": "auto-trailing-slash"}' '}' > wrangler.jsonc
           git add -A
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git commit -qm "site build $(date -u +%FT%TZ)"
@@ -48,7 +49,7 @@ jobs:
           cfg = json.load(open("site/config.json")); key = cfg.get("indexnow_key"); base = cfg["base_url"].rstrip("/")
           if not key: raise SystemExit
           new = open("/tmp/out/sitemap.xml").read()
-          old = subprocess.run(["git", "show", "HEAD~1:sitemap.xml"], cwd="/tmp/live", capture_output=True, text=True).stdout
+          old = subprocess.run(["git", "show", "HEAD~1:public/sitemap.xml"], cwd="/tmp/live", capture_output=True, text=True).stdout
           pairs = lambda x: dict(re.findall(r"<loc>([^<]+)</loc>(?:<lastmod>([^<]+)</lastmod>)?", x))
           o, n = pairs(old), pairs(new)
           urls = [u for u, d in n.items() if o.get(u, "missing") != d][:10000]
