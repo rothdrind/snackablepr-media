@@ -91,6 +91,7 @@ def load(content_dirs):
             a["slug"] = a.get("slug") or f[:-5]
             need = [k for k in ("title", "dek", "date", "category", "body") if not a.get(k)]
             if need: print("skip", f, "missing", need, file=sys.stderr); continue
+            if a.get("category") == "Trailers" and not a.get("trailer"): print("WARN trailer article without trailer:", f, file=sys.stderr)
             a["_d"] = parse_date(a["date"]); a["_u"] = parse_date(a.get("updated") or a["date"])
             old = arts.get(a["slug"])
             if not old or a["_u"] >= old["_u"]: arts[a["slug"]] = a
@@ -118,7 +119,7 @@ def load(content_dirs):
     return sorted(arts.values(), key=lambda a: a["_d"], reverse=True), imgs
 
 
-CORE_CATS = ["Film", "TV", "Gaming", "Trailers"]
+CORE_CATS = ["Film", "TV", "Gaming", "Trailers", "Opinion"]
 slugify = lambda t: re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", plain(t)).encode("ascii", "ignore").decode().lower().replace("&", "and").replace("'", "").replace("’", ""))).strip("-")
 cat_url = lambda c: f"/{slugify(c)}/"
 tag_url = lambda t: f"/topics/{slugify(t)}/"
@@ -171,7 +172,7 @@ def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_
     image_abs = image if image.startswith("http") else SITE["base_url"].rstrip("/") + image
     t0 = doc_title or title
     full = t0 if t0 == SITE["name"] else f"{t0} | {SITE['name']}"
-    navl = [("/", "Latest")] + [(cat_url(c), c) for c in CORE_CATS] + [("/guides/", "Guides"), ("/about/", "About"), ("/contact/", "Contact")]
+    navl = [("/", "Latest")] + [(cat_url(c), c) for c in CORE_CATS] + [("/guides/", "Guides"), ("/contact/", "Contact")]
     navh = "".join(f'<a href="{h}"' + (' aria-current="page"' if nav == h else "") + f">{t}</a>" for h, t in navl)
     lds = ld if isinstance(ld, list) else ([ld] if ld else [])
     ldj = "".join(f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in lds)
@@ -308,7 +309,7 @@ def breadcrumbs(items):
 
 CAT_INTRO = {"Film": "Movie news, box office records, casting and release dates.", "TV": "TV and streaming news: renewals, premieres, casting and ratings.",
              "Gaming": "Video game news: big reveals, release dates and game-to-screen adaptations.", "Trailers": "Every new official trailer the moment it drops, with what to look for.",
-             "Box Office": "Opening weekends, records and presales.", "Awards": "Oscars, Globes, Emmys and the whole awards season."}
+             "Opinion": "Our predictions and takes, clearly labeled as opinion and built on real numbers: festival wins, precursor awards, reviews and box office.", "Box Office": "Opening weekends, records and presales.", "Awards": "Oscars, Globes, Emmys and the whole awards season."}
 
 
 def category_page(c, arts):
@@ -381,6 +382,9 @@ def topics_index(arts):
     return page("Topics", body, path="/topics/", desc="Browse Snackable PR stories by movie, show, game and person.")
 
 
+OPINION_NOTE = '<p class="opnote"><b>Opinion</b> These are Snackable PR\'s predictions and views, not reported facts. We base them on the sourced numbers below.</p>'
+
+
 def article(a, arts):
     url = f"/news/{a['slug']}/"
     social = a.get("social") or {}
@@ -412,7 +416,7 @@ def article(a, arts):
     share = f"""<div class="share"><a class="icon-btn" href="https://x.com/intent/post?url={E(SITE['base_url'] + url)}&text={E(plain(a['title']))}" target="_blank" rel="noopener" aria-label="Share on X">{icon('x')}</a>
 <button class="icon-btn" type="button" aria-label="Copy link" onclick="navigator.share?navigator.share({{url:location.href,title:document.title}}):navigator.clipboard.writeText(location.href).then(()=>{{this.style.background='#FFD23F'}})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 13.4a1 1 0 0 1 0-1.4l3.5-3.5a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0Zm-2.8 6.4a4.5 4.5 0 0 1-3.2-7.7l2.5-2.5a1 1 0 1 1 1.4 1.4L6 13.5a2.5 2.5 0 0 0 3.5 3.5l2.5-2.5a1 1 0 1 1 1.4 1.4L11 18.5a4.5 4.5 0 0 1-3.2 1.3Zm8.3-5.8a1 1 0 0 1-.7-1.7L18 9.8A2.5 2.5 0 0 0 14.5 6.3L12 8.8a1 1 0 1 1-1.4-1.4L13.1 5a4.5 4.5 0 1 1 6.3 6.3L17 13.7a1 1 0 0 1-.9.3Z"/></svg></button></div>"""
     body = f"""<article>
-<header class="article"><a class="kicker" href="{cat_url(a['category'])}">{E(a['category'])}</a>
+<header class="article"><a class="kicker" href="{cat_url(a['category'])}">{E(a['category'])}</a>{OPINION_NOTE if a['category'] == 'Opinion' else ''}
 <h1 class="display">{title_html(a['title'])}</h1><p class="dek">{E(a['dek'])}</p>
 <div class="byline"><img src="/assets/icon-180.png" alt="" width="38" height="38"><div><strong>Snackable PR Newsroom</strong>
 <div class="meta"><span><time datetime="{a['_d'].isoformat()}">{nice_date(a['_d'])}</time></span>{upd}<span>{read_time(a)} min read</span></div></div>{share}</div></header>
@@ -421,7 +425,7 @@ def article(a, arts):
 {faq_h}{take}{watch}{srcs}{tags_h}{hub_box(a)}
 <section class="tipbox"><div><b class="display">Know something we don't?</b><span>Send us a story tip or press release. We read every one.</span></div><a class="btn" href="/contact/#tip">Send a tip →</a></section>
 </article>{more_h}{follow_band()}"""
-    ld = {"@context": "https://schema.org", "@type": "NewsArticle", "headline": seo_title(a)[:110], "alternativeHeadline": plain(a["title"]), "description": a["dek"],
+    ld = {"@context": "https://schema.org", "@type": "OpinionNewsArticle" if a["category"] == "Opinion" else "NewsArticle", "headline": seo_title(a)[:110], "alternativeHeadline": plain(a["title"]), "description": a["dek"],
           "articleSection": a["category"], "keywords": tags, "about": [{"@type": "Thing", "name": t} for t in tags], "inLanguage": "en-US",
           "wordCount": len(re.findall(r"\w+", a["body"])), "isAccessibleForFree": True,
           "citation": [s["url"] for s in a.get("sources", []) if s.get("url")],
@@ -453,7 +457,7 @@ def about():
     body = f"""<section class="page"><span class="kicker">About</span><h1 class="display">Entertainment news, <em>bite-sized.</em></h1>
 <p>Snackable PR serves up the biggest film, TV and gaming stories as fast, punchy posts and reels, then goes deeper here: the numbers, the context and what it means.</p>
 <h2 class="display" id="standards" style="font-size:38px;margin-top:40px">Editorial <em>standards</em></h2>
-<p>Every story is checked against at least one tier-1 trade outlet (Variety, Deadline, The Hollywood Reporter, IndieWire, Rolling Stone) or an official studio, network or publisher announcement, and we link those sources at the end of each article. Quotes are reproduced exactly. Opinion is kept to the clearly labeled "Our take" box.</p>
+<p>Every story is checked against at least one tier-1 trade outlet (Variety, Deadline, The Hollywood Reporter, IndieWire, Rolling Stone) or an official studio, network or publisher announcement, and we link those sources at the end of each article. Quotes are reproduced exactly. Opinion is kept to the clearly labeled "Our take" box and the Opinion section, where every piece is marked as opinion.</p>
 <p>We don't publish unconfirmed rumors as fact. If we get something wrong, we correct it on the page and note the update time. Spotted a mistake? <a href="/contact/">Tell us</a> and we'll fix it fast.</p>
 <div class="socials" style="margin-top:28px">{socials()}</div></section>"""
     return page("About", body, path="/about/", nav="/about/", ld=[org_ld(), {"@context": "https://schema.org", "@type": "AboutPage", "url": ABS("/about/"), "name": "About Snackable PR"}], desc="Who we are and how Snackable PR reports film, TV and gaming news: sourcing, corrections and editorial standards.")
@@ -541,7 +545,7 @@ def robots():
 def llms(arts):
     b = SITE["base_url"].rstrip("/")
     lines = [f"# {SITE['name']}", "", f"> {SITE['description']}", "",
-             "Snackable PR publishes short, sourced deep dives on film, TV and gaming news, each linking the trade outlets or official announcements it relies on. Opinion appears only in a labeled 'Our take' section.", "",
+             "Snackable PR publishes short, sourced deep dives on film, TV and gaming news, each linking the trade outlets or official announcements it relies on. Opinion appears only in a labeled 'Our take' section and in clearly marked Opinion articles.", "",
              "## Sections", "", *[f"- [{c} news]({b}{cat_url(c)})" for c in CORE_CATS], f"- [All topics]({b}/topics/)", f"- [About and editorial standards]({b}/about/)", f"- [Contact, press and tips]({b}/contact/)", f"- [RSS feed]({b}/feed.xml)", "",
              *(["## Guides", "", *[f"- [{h.get('seo_title') or plain(h['title'])}]({b}{tag_url(t)}): {h.get('dek', '')}" for t, h in sorted(HUBS.items())], ""] if HUBS else []),
              "## Latest stories", "", *[f"- [{seo_title(a)}]({b}/news/{a['slug']}/): {a['dek']}" for a in arts[:60]]]
