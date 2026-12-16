@@ -21,6 +21,11 @@ image_alt, image_credit ("Image: Studio"), focus_y (0..1), slug and date optiona
 Body markdown-lite: blank-line paragraphs, `## Heading`, `> quote`, `- list`, `1. list`,
 `!stat VALUE | label` (consecutive lines make a stat row), `**bold**`, `*italic*`, `[text](url)`.
 
+## Trailer drops
+Every official trailer we post also gets a page: category "Trailers", `trailer` = the studio's official YouTube URL.
+The page embeds YouTube's own player (click to play, youtube-nocookie); we never host trailer video files.
+120-400 words: what the trailer shows, release date, cast, what fans are spotting. image_src optional.
+
 ## Writing rules
 - 250-700 words. Go deeper than the post: context, numbers, history, what happens next.
 - Every fact from a tier-1 source, linked in `sources`. Quote exactly; never invent figures or quotes.
