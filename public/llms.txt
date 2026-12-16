@@ -2,7 +2,7 @@
 
 > Snackable PR serves the biggest film, TV and gaming news fast: box office, trailers, casting, reviews and release dates, sourced and explained.
 
-Snackable PR publishes short, sourced deep dives on film, TV and gaming news, each linking the trade outlets or official announcements it relies on. Opinion appears only in a labeled 'Our take' section.
+Snackable PR publishes short, sourced deep dives on film, TV and gaming news, each linking the trade outlets or official announcements it relies on. Opinion appears only in a labeled 'Our take' section and in clearly marked Opinion articles.
 
 ## Sections
 
@@ -10,6 +10,7 @@ Snackable PR publishes short, sourced deep dives on film, TV and gaming news, ea
 - [TV news](https://snackablepr.com/tv/)
 - [Gaming news](https://snackablepr.com/gaming/)
 - [Trailers news](https://snackablepr.com/trailers/)
+- [Opinion news](https://snackablepr.com/opinion/)
 - [All topics](https://snackablepr.com/topics/)
 - [About and editorial standards](https://snackablepr.com/about/)
 - [Contact, press and tips](https://snackablepr.com/contact/)
@@ -28,6 +29,7 @@ Snackable PR publishes short, sourced deep dives on film, TV and gaming news, ea
 - [Obsession (2026): Cast, Box Office, Golden Globes, Ending](https://snackablepr.com/topics/obsession/): How a $750,000 horror film from Curry Barker became a $500M+ hit and a Golden Globe nominee.
 - [Project Hail Mary Movie: Cast, Box Office, Awards, Where to Stream](https://snackablepr.com/topics/project-hail-mary/): Cast, box office, awards and where to stream Ryan Gosling’s Project Hail Mary.
 - [Spider-Man: Brand New Day: Box Office, Cast, Release Date, Streaming](https://snackablepr.com/topics/spider-man-brand-new-day/): Box office records, cast and release details for Tom Holland’s Spider-Man: Brand New Day, 2026’s biggest movie.
+- [The Death of Robin Hood: Hugh Jackman Movie Cast, Reviews, Streaming, Trailer](https://snackablepr.com/topics/the-death-of-robin-hood/): Michael Sarnoski's dark, end-of-the-legend take with Hugh Jackman as an aging Robin Hood and Jodie Comer.
 - [The Debut (2026): Cast, Box Office, Golden Globes, Where to Watch](https://snackablepr.com/topics/the-debut/): Cast, box office and awards for Jesse Eisenberg’s A24 musical comedy The Debut.
 - [The Devil Wears Prada 2: Cast, Box Office, Where to Stream](https://snackablepr.com/topics/the-devil-wears-prada-2/): Cast, box office and where to stream The Devil Wears Prada 2.
 - [Sunrise on the Reaping Movie: Cast, Box Office, Release Date](https://snackablepr.com/topics/the-hunger-games-sunrise-on-the-reaping/): Cast, box office and story details for The Hunger Games: Sunrise on the Reaping.
@@ -39,6 +41,8 @@ Snackable PR publishes short, sourced deep dives on film, TV and gaming news, ea
 
 ## Latest stories
 
+- [Pixar Named PETA's 2026 Company of the Year for Hoppers, Toy Story 5](https://snackablepr.com/news/peta-names-pixar-its-company-of-the-year/): The animal rights group is honoring the Disney-owned studio for the pro-animal messages in Hoppers, Toy Story 5 and a YouTube short.
+- [Jimmy Kimmel Live! Renewed Through 2028, With Budget Cuts](https://snackablepr.com/news/kimmel-stays-with-a-catch/): ABC extends Jimmy Kimmel Live! for one more year, but summer guest hosts are out and Kimmel is taking a pay cut.
 - [Avengers: Doomsday Reviews Worry Wall Street Analyst Doug Creutz](https://snackablepr.com/news/wall-street-calls-doomsday-a-misfire/): A TD Cowen analyst says Avengers: Doomsday's reviews put the Marvel brand at risk, even as the film heads for a giant opening weekend.
 - [Sebastian Stan to Play Zelenskyy in Craig Gillespie Movie](https://snackablepr.com/news/sebastian-stan-is-playing-zelenskyy/): The Avengers: Doomsday star reteams with his I, Tonya director on a film about Ukraine's president, and it's looking for a new home after Sony passed.
 - [South Park Drops 'South America' Name for Season 30, Returning in 2027](https://snackablepr.com/news/south-park-season-30-name-back/): Trey Parker and Matt Stone drop the 'South America' name for season 30, which brings 10 episodes in 2027.
