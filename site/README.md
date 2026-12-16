@@ -58,3 +58,9 @@ A guide turns a topic page (/topics/<slug>/) into an "everything to know" page: 
 - Facts only from tier-1 sources, same rules as articles.
 
 Guide trailer + hero (optional hub keys): "image" (file in content/img), "image_alt", "image_credit", "trailer" (official YouTube URL from the studio's own channel), "trailer_title", "trailer_date" (YYYY-MM-DD, enables VideoObject schema). The trailer is embedded click-to-play (youtube-nocookie), never downloaded. When a newer official trailer drops, update these three keys.
+
+## Our own trailer uploads (yt-swaps)
+When a trailer is uploaded to our YouTube channel, add `site/content/yt-swaps/<our-video-id>.json` on any branch:
+`{"studio": "<studio YouTube URL used in article/hub 'trailer'>", "ours": "<our YouTube URL>", "title": "...", "added": "<UTC ISO>"}`.
+Every page whose `trailer` is that studio video then embeds our upload instead (trailer pages, guides, Trailers tab). No other edits needed.
+If YouTube blocks or removes our upload, add `"blocked": true` to that file and the site goes back to the studio embed.
