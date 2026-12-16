@@ -21,8 +21,8 @@
 <button class="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav"><span></span><span></span></button></div></header>
 <script>{const m=document.querySelector('.menu'),n=document.getElementById('nav');m.addEventListener('click',()=>{const o=m.getAttribute('aria-expanded')!='true';m.setAttribute('aria-expanded',o);n.classList.toggle('open',o)});n.addEventListener('click',e=>{if(e.target.tagName=='A'){m.setAttribute('aria-expanded','false');n.classList.remove('open')}})}</script>
 <main id="main"><section class="page contact"><span class="kicker">Contact</span><h1 class="display">Talk to <em>us.</em></h1>
-<p>Press inquiries, story tips, partnerships. Pick a topic and we'll get back to you.</p><p class="formnote" id="offline">The form goes live shortly. Until then, DM us on Instagram or X.</p>
-<form id="cf" novalidate data-key="">
+<p>Press inquiries, story tips, partnerships. Pick a topic and we'll get back to you.</p>
+<form id="cf" novalidate data-key="515f380b-b830-45de-9d28-08946130b371">
 <fieldset class="opts"><legend>What's this about?</legend><label class="opt"><input type="radio" name="reason" value="press" id="r-press" checked><span><b>Press inquiry</b><small>Media requests, interviews, press releases</small></span></label><label class="opt"><input type="radio" name="reason" value="tip" id="r-tip"><span><b>Story tip or lead</b><small>Something we should be covering</small></span></label><label class="opt"><input type="radio" name="reason" value="partner" id="r-partner"><span><b>Partnerships</b><small>Brands, studios, advertising, PR clients</small></span></label><label class="opt"><input type="radio" name="reason" value="other" id="r-other"><span><b>Something else</b><small>Corrections, feedback, hello</small></span></label></fieldset>
 <div class="row2"><label>Your name<input id="f-name" name="name" autocomplete="name" required></label>
 <label>Email<input id="f-email" name="email" type="email" autocomplete="email" required></label></div>
