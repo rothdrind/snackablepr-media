@@ -6,7 +6,7 @@ usage: python3 site/build.py [--out DIR] [--content DIR ...] [--base-url URL]
   same slug: the newest "updated"/"date" wins.
 Article = content/articles/<slug>.json, image files in content/img/. Schema: see site/README.md.
 """
-import argparse, datetime as dt, html, json, os, re, shutil, sys
+import argparse, datetime as dt, html, json, os, re, shutil, sys, unicodedata
 from email.utils import format_datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -98,7 +98,7 @@ def load(content_dirs):
 
 
 CORE_CATS = ["Film", "TV", "Gaming", "Trailers"]
-slugify = lambda t: re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", plain(t).lower().replace("&", "and").replace("'", "").replace("’", ""))).strip("-")
+slugify = lambda t: re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", plain(t)).encode("ascii", "ignore").decode().lower().replace("&", "and").replace("'", "").replace("’", ""))).strip("-")
 cat_url = lambda c: f"/{slugify(c)}/"
 tag_url = lambda t: f"/topics/{slugify(t)}/"
 ABS = lambda u: u if u.startswith("http") else SITE["base_url"].rstrip("/") + u
