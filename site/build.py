@@ -76,6 +76,9 @@ def nice_date(d):
     d = d.astimezone(ET); return d.strftime("%b %-d, %Y")
 
 
+HUBS = {}
+
+
 def load(content_dirs):
     arts, imgs = {}, {}
     for cdir in content_dirs:
@@ -91,6 +94,15 @@ def load(content_dirs):
             a["_d"] = parse_date(a["date"]); a["_u"] = parse_date(a.get("updated") or a["date"])
             old = arts.get(a["slug"])
             if not old or a["_u"] >= old["_u"]: arts[a["slug"]] = a
+        hdir = os.path.join(cdir, "hubs")
+        for f in sorted(os.listdir(hdir)) if os.path.isdir(hdir) else []:
+            if not f.endswith(".json"): continue
+            try: h = json.load(open(os.path.join(hdir, f)))
+            except Exception as e: print("skip hub", f, e, file=sys.stderr); continue
+            if not h.get("tag") or not h.get("title"): continue
+            h["_u"] = parse_date(h.get("updated") or "2000-01-01T00:00:00Z")
+            old = HUBS.get(h["tag"])
+            if not old or h["_u"] >= old["_u"]: HUBS[h["tag"]] = h
         idir = os.path.join(cdir, "img")
         for f in os.listdir(idir) if os.path.isdir(idir) else []:
             imgs[f] = os.path.join(idir, f)
@@ -246,15 +258,49 @@ def category_page(c, arts):
 
 def topic_page(t, arts):
     items = [a for a in arts if t in a.get("tags", [])]
-    return listing(E(t), "Topic", f"Every Snackable PR story about {t}, newest first.", items, tag_url(t), f"{t}: News & Updates",
-                   f"All the latest {t} news: updates, numbers and reactions, sourced and explained by Snackable PR.", crumbs=[("Home", "/"), ("Topics", "/topics/"), (t, tag_url(t))])
+    h = HUBS.get(t)
+    crumbs = [("Home", "/"), ("Topics", "/topics/"), (t, tag_url(t))]
+    if not h:
+        return listing(E(t), "Topic", f"Every Snackable PR story about {t}, newest first.", items, tag_url(t), f"{t}: News & Updates",
+                       f"All the latest {t} news: updates, numbers and reactions, sourced and explained by Snackable PR.", crumbs=crumbs)
+    path = tag_url(t)
+    hu = max([h["_u"]] + [a["_u"] for a in items])
+    facts = "".join(f"<div><dt>{E(k)}</dt><dd>{inline(v)}</dd></div>" for k, v in h.get("facts", []))
+    faq = h.get("faq", [])
+    faq_h = f'<section class="faq"><h2 class="display">Quick <em>answers</em></h2>{"".join(f"<details open><summary>{E(q.get(chr(113)))}</summary><p>{inline(q.get(chr(97)))}</p></details>" for q in faq)}</section>' if faq else ""
+    srcs = "".join(f'<li><a href="{E(x["url"])}" rel="nofollow noopener" target="_blank">{E(x["name"])}</a></li>' for x in h.get("sources", []))
+    grid = "".join(card(a) for a in items) or '<p class="meta">Stories coming soon.</p>'
+    pic = next((a for a in arts if a["slug"] == h.get("image_from")), items[0] if items else None)
+    hero = f'<figure class="hero"><img src="{E(img_url(pic))}" alt="{E(pic.get("image_alt", ""))}" width="1600" height="900"></figure>' if pic else ""
+    body = f"""<article><header class="article"><span class="kicker">Guide · Updated <time datetime="{hu.isoformat()}">{nice_date(hu)}</time></span>
+<h1 class="display">{title_html(h['title'])}</h1><p class="dek">{E(h.get('dek', ''))}</p></header>{hero}
+{('<section class="facts"><h2 class="display">Key <em>facts</em></h2><dl>' + facts + '</dl></section>') if facts else ''}
+<div class="prose">{markdown(h.get('body', ''))}</div>{faq_h}
+{('<section class="sources"><h2>Sources</h2><ul>' + srcs + '</ul></section>') if srcs else ''}</article>
+<div class="wrap more"><div class="sec"><h2 class="display">Every <i>{E(t)}</i> story</h2></div><div class="grid">{grid}</div></div>{follow_band()}"""
+    title = h.get("seo_title") or plain(h["title"])
+    desc = h.get("meta_description") or h.get("dek") or f"Everything to know about {t}."
+    ld = [{"@context": "https://schema.org", "@type": "WebPage", "name": title, "url": ABS(path), "description": desc, "dateModified": hu.isoformat(),
+           "about": {"@type": "Thing", "name": t}, "publisher": {"@id": SITE["base_url"] + "/#org"},
+           "speakable": {"@type": "SpeakableSpecification", "cssSelector": [".article h1", ".article .dek", ".facts"]},
+           "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": ABS(f"/news/{a['slug']}/")} for i, a in enumerate(items[:50])]}},
+          breadcrumbs(crumbs)]
+    if faq: ld.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q["q"], "acceptedAnswer": {"@type": "Answer", "text": re.sub(r"[*_]", "", q["a"])}} for q in faq]})
+    return page(plain(h["title"]), body, path=path, desc=desc, ld=ld, doc_title=title, image=img_url(pic) if pic else None)
+
+
+def hub_box(a):
+    hs = [HUBS[t] for t in a.get("tags", []) if t in HUBS]
+    return "".join(f'<a class="hubbox" href="{tag_url(h["tag"])}"><span class="kicker">Guide</span><b>{E(plain(h["title"]))}</b><span>Release date, cast, reviews and every update in one place →</span></a>' for h in hs[:2])
 
 
 def topics_index(arts):
     from collections import Counter
     cnt = Counter(t for a in arts for t in a.get("tags", []))
     chips = "".join(f'<a class="chip" href="{tag_url(t)}">{E(t)} <span class="n">{n}</span></a>' for t, n in sorted(cnt.items(), key=lambda x: (-x[1], x[0])))
-    body = f'<div class="wrap"><header class="listhead"><span class="kicker">Topics</span><h1 class="display">Every <em>topic</em></h1><p>Movies, shows, games and people we cover.</p></header><div class="topics">{chips}</div></div>{follow_band()}'
+    guides = "".join(f'<a class="hubbox" href="{tag_url(t)}"><span class="kicker">Guide</span><b>{E(plain(h["title"]))}</b><span>{E(h.get("dek", ""))}</span></a>' for t, h in sorted(HUBS.items()))
+    guides = f'<h2 class="display" style="margin:10px 0 14px">Guides</h2><div class="hubs">{guides}</div><h2 class="display" style="margin:34px 0 14px">All topics</h2>' if guides else ""
+    body = f'<div class="wrap"><header class="listhead"><span class="kicker">Topics</span><h1 class="display">Every <em>topic</em></h1><p>Movies, shows, games and people we cover.</p></header>{guides}<div class="topics">{chips}</div></div>{follow_band()}'
     return page("Topics", body, path="/topics/", desc="Browse Snackable PR stories by movie, show, game and person.")
 
 
@@ -295,7 +341,7 @@ def article(a, arts):
 <div class="meta"><span><time datetime="{a['_d'].isoformat()}">{nice_date(a['_d'])}</time></span>{upd}<span>{read_time(a)} min read</span></div></div>{share}</div></header>
 {hero}{short}
 <div class="prose">{markdown(a['body'])}</div>
-{faq_h}{take}{watch}{srcs}{tags_h}
+{faq_h}{take}{watch}{srcs}{tags_h}{hub_box(a)}
 <section class="tipbox"><div><b class="display">Know something we don't?</b><span>Send us a story tip or press release. We read every one.</span></div><a class="btn" href="/contact/#tip">Send a tip →</a></section>
 </article>{more_h}{follow_band()}"""
     ld = {"@context": "https://schema.org", "@type": "NewsArticle", "headline": seo_title(a)[:110], "alternativeHeadline": plain(a["title"]), "description": a["dek"],
@@ -420,6 +466,7 @@ def llms(arts):
     lines = [f"# {SITE['name']}", "", f"> {SITE['description']}", "",
              "Snackable PR publishes short, sourced deep dives on film, TV and gaming news, each linking the trade outlets or official announcements it relies on. Opinion appears only in a labeled 'Our take' section.", "",
              "## Sections", "", *[f"- [{c} news]({b}{cat_url(c)})" for c in CORE_CATS], f"- [All topics]({b}/topics/)", f"- [About and editorial standards]({b}/about/)", f"- [Contact, press and tips]({b}/contact/)", f"- [RSS feed]({b}/feed.xml)", "",
+             *(["## Guides", "", *[f"- [{h.get('seo_title') or plain(h['title'])}]({b}{tag_url(t)}): {h.get('dek', '')}" for t, h in sorted(HUBS.items())], ""] if HUBS else []),
              "## Latest stories", "", *[f"- [{seo_title(a)}]({b}/news/{a['slug']}/): {a['dek']}" for a in arts[:60]]]
     return "\n".join(lines) + "\n"
 
@@ -455,10 +502,10 @@ def main():
     for c in cats:
         write(o.out, cat_url(c).strip("/") + "/index.html", category_page(c, arts))
         items = [a for a in arts if a["category"] == c]; extra.append((cat_url(c), items[0]["_u"] if items else None))
-    tags = sorted({t for a in arts for t in a.get("tags", [])})
+    tags = sorted({t for a in arts for t in a.get("tags", [])} | set(HUBS))
     for t in tags:
         write(o.out, tag_url(t).strip("/") + "/index.html", topic_page(t, arts))
-        extra.append((tag_url(t), max(a["_u"] for a in arts if t in a.get("tags", []))))
+        extra.append((tag_url(t), max([a["_u"] for a in arts if t in a.get("tags", [])] + ([HUBS[t]["_u"]] if t in HUBS else []))))
     write(o.out, "topics/index.html", topics_index(arts))
     write(o.out, "sitemap.xml", sitemap(arts, extra))
     write(o.out, "news-sitemap.xml", news_sitemap(arts))
