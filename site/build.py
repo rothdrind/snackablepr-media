@@ -103,6 +103,15 @@ def load(content_dirs):
             h["_u"] = parse_date(h.get("updated") or "2000-01-01T00:00:00Z")
             old = HUBS.get(h["tag"])
             if not old or h["_u"] >= old["_u"]: HUBS[h["tag"]] = h
+        sdir = os.path.join(cdir, "yt-swaps")
+        for f in sorted(os.listdir(sdir)) if os.path.isdir(sdir) else []:
+            if not f.endswith(".json"): continue
+            try: x = json.load(open(os.path.join(sdir, f)))
+            except Exception as e: print("skip swap", f, e, file=sys.stderr); continue
+            st, ours = _yid(x.get("studio", "")), _yid(x.get("ours", ""))
+            if not st or not ours: continue
+            if x.get("blocked"): BLOCKED.add(st); continue
+            SWAPS[st] = ours
         idir = os.path.join(cdir, "img")
         for f in os.listdir(idir) if os.path.isdir(idir) else []:
             imgs[f] = os.path.join(idir, f)
@@ -132,10 +141,18 @@ def img_url(a, kind="hero"):
 PLAYER_JS = '<script>document.querySelectorAll(".video button").forEach(b=>b.addEventListener("click",()=>{const d=b.parentNode;d.innerHTML=\'<iframe src="https://www.youtube-nocookie.com/embed/\'+d.dataset.id+\'?autoplay=1&rel=0" title="Trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>\'}))</script>'
 
 
-def yt_id(a):
-    t = (a.get("trailer") or "").strip()
+SWAPS, BLOCKED = {}, set()  # studio video id -> our channel's upload (site/content/yt-swaps/*.json)
+
+
+def _yid(t):
+    t = (t or "").strip()
     m = re.search(r"(?:v=|youtu\.be/|embed/|shorts/)([\w-]{11})", t)
     return m.group(1) if m else (t if re.fullmatch(r"[\w-]{11}", t) else "")
+
+
+def yt_id(a):
+    v = _yid(a.get("trailer"))
+    return v if v in BLOCKED else SWAPS.get(v, v)
 
 
 def read_time(a):
