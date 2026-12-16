@@ -223,3 +223,12 @@ img{display:block;max-width:100%}
 .topics{display:flex;gap:10px;flex-wrap:wrap;padding-bottom:60px}
 .chip .n{color:var(--mute);font-weight:600;margin-left:4px}
 .chip[aria-current=page]{background:#fff;color:var(--ink);border-color:#fff}
+.facts{max-width:720px;margin:8px auto 0;padding:0 20px}.facts h2{font-size:34px;margin:24px 0 12px}
+.facts dl{margin:0;border:1px solid var(--line);border-radius:14px;background:var(--ink2);overflow:hidden}
+.facts dl div{display:grid;grid-template-columns:minmax(120px,34%) 1fr;gap:14px;padding:12px 18px;border-top:1px solid var(--line)}.facts dl div:first-child{border-top:0}
+.facts dt{color:var(--butter);font-weight:700;font-size:14px;text-transform:uppercase;letter-spacing:.04em}.facts dd{margin:0;font-size:16px;line-height:1.5}
+.hubbox{display:block;max-width:720px;margin:22px auto 0;padding:18px 20px;border:2px solid var(--butter);border-radius:14px;text-decoration:none;color:inherit;background:var(--ink2)}
+.hubbox b{display:block;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:24px;margin:6px 0 4px;letter-spacing:.01em}.hubbox span:last-child{color:#cfcfcf;font-size:15px}
+article .hubbox{margin-left:auto;margin-right:auto;width:calc(100% - 40px)}
+.hubs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}.hubs .hubbox{margin:0;max-width:none}
+.trailer{max-width:720px;margin:8px auto 0;padding:0 20px}.trailer h2{font-size:34px;margin:24px 0 12px}.trailer .hero{margin:0;padding:0;max-width:none}
