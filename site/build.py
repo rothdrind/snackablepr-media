@@ -262,7 +262,7 @@ def ticker(arts):
 def home_guides(arts):
     hs = sorted(HUBS.values(), key=lambda h: h["_u"], reverse=True)[:4]
     if not hs: return ""
-    return f'<div class="sec"><h2 class="display">Movie <i>guides</i></h2><a class="chip" href="/guides/">All {len(HUBS)} guides →</a></div><div class="grid">{"".join(guide_card(h, arts) for h in hs)}</div>'
+    return f'<div class="sec" style="margin-top:40px"><h2 class="display">Movie <i>guides</i></h2><a class="chip" href="/guides/">All {len(HUBS)} guides →</a></div><div class="grid">{"".join(guide_card(h, arts) for h in hs)}</div>'
 
 
 def home(arts):
@@ -278,8 +278,8 @@ def home(arts):
 <div><span class="kicker">{E(lead['category'])} · Latest</span><h1 class="display">{title_html(lead['title'])}</h1><p>{E(lead['dek'])}</p>
 <div class="meta" style="margin-bottom:20px"><span>{nice_date(lead['_d'])}</span><span>{read_time(lead)} min read</span></div>
 <span class="btn">Read the story →</span></div></a>
-{home_guides(arts)}<div class="sec"><h2 class="display">The <i>feed</i></h2><nav class="filters" aria-label="Categories">{chips}</nav></div>
-<div class="grid">{''.join(card(a) for a in rest[:30])}</div></div>
+<div class="sec"><h2 class="display">The <i>feed</i></h2><nav class="filters" aria-label="Categories">{chips}</nav></div>
+<div class="grid">{''.join(card(a) for a in rest[:30])}</div>{home_guides(arts)}</div>
 {follow_band()}"""
     ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": SITE["name"], "url": SITE["base_url"], "description": SITE["tagline"], "publisher": {"@id": SITE["base_url"] + "/#org"}}, org_ld()]
     return page(SITE["name"], body, nav="/", desc=SITE["description"], image=img_url(lead), ld=ld, doc_title=f"{SITE['name']}: {SITE['tagline']}")
