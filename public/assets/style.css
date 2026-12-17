@@ -233,3 +233,4 @@ article .hubbox{margin-left:auto;margin-right:auto;width:calc(100% - 40px)}
 .hubs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}.hubs .hubbox{margin:0;max-width:none}
 .trailer{max-width:720px;margin:8px auto 0;padding:0 20px}.trailer h2{font-size:34px;margin:24px 0 12px}.trailer .hero{margin:0;padding:0;max-width:none}
 .opnote{margin:12px 0 4px;padding:10px 14px;border:1px solid var(--butter);border-radius:10px;font-size:14px;color:#ddd}.opnote b{background:var(--butter);color:var(--ink);padding:2px 8px;border-radius:6px;margin-right:8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.answer{max-width:720px;margin:4px auto 0;padding:0 20px}.answer p{margin:6px 0 0;padding:16px 18px;border-left:4px solid var(--butter);background:#161616;border-radius:0 12px 12px 0;font-size:18px;line-height:1.55}
