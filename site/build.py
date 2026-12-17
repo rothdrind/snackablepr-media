@@ -130,12 +130,16 @@ def seo_title(a):
     return plain(a.get("seo_title") or a["title"])
 
 
+IMG_FILES = None  # names of files in content/img (set in main); None = don't check
+
+
 def img_url(a, kind="hero"):
     im = a.get("image") or ""
     if im.startswith("http"): return im
-    if not im: return "/assets/icon-512.png"
+    if not im or (IMG_FILES is not None and im not in IMG_FILES): return "/assets/icon-512.png"
     if kind == "thumb":
-        base, ext = os.path.splitext(im); return f"/img/{base}-thumb{ext}"
+        base, ext = os.path.splitext(im); th = f"{base}-thumb{ext}"
+        if IMG_FILES is None or th in IMG_FILES: return f"/img/{th}"
     return f"/img/{im}"
 
 
@@ -608,6 +612,13 @@ def main():
     import hashlib
     SITE["_v"] = hashlib.sha1(open(os.path.join(HERE, "assets", "style.css"), "rb").read()).hexdigest()[:8]
     arts, imgs = load(o.content or [os.path.join(HERE, "content")])
+    global IMG_FILES
+    IMG_FILES = set(imgs)
+    for a in arts:
+        im = a.get("image") or ""
+        if im and not im.startswith("http") and im not in IMG_FILES: print("WARN missing image", im, "for", a["slug"], file=sys.stderr)
+    for t, h in HUBS.items():
+        if h.get("image") and h["image"] not in IMG_FILES: print("WARN missing hub image", h["image"], "for", t, file=sys.stderr); h.pop("image")
     if os.path.isdir(o.out): shutil.rmtree(o.out)
     shutil.copytree(os.path.join(HERE, "assets"), os.path.join(o.out, "assets"), ignore=shutil.ignore_patterns("icons.json"))
     os.makedirs(os.path.join(o.out, "img"))
