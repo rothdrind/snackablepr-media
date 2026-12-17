@@ -597,7 +597,16 @@ def llms_full(arts):
     return "\n".join(out) + "\n"
 
 
+IMG_VER = {}  # file name -> short content hash, appended as ?v= so browsers never reuse a stale cached copy (or a cached 404)
+
+
+def _imgv(m):
+    v = IMG_VER.get(m.group(1))
+    return f"/img/{m.group(1)}?v={v}" if v else m.group(0)
+
+
 def write(out, rel, text):
+    if IMG_VER and rel.endswith((".html", ".xml")): text = re.sub(r"/img/([\w.-]+\.(?:jpe?g|png|webp|gif))(?![?\w.-])", _imgv, text)
     p = os.path.join(out, rel); os.makedirs(os.path.dirname(p), exist_ok=True)
     open(p, "w", encoding="utf-8").write(text)
 
@@ -622,7 +631,9 @@ def main():
     if os.path.isdir(o.out): shutil.rmtree(o.out)
     shutil.copytree(os.path.join(HERE, "assets"), os.path.join(o.out, "assets"), ignore=shutil.ignore_patterns("icons.json"))
     os.makedirs(os.path.join(o.out, "img"))
-    for f, p in imgs.items(): shutil.copy2(p, os.path.join(o.out, "img", f))
+    for f, p in imgs.items():
+        shutil.copy2(p, os.path.join(o.out, "img", f))
+        IMG_VER[f] = hashlib.sha1(open(p, "rb").read()).hexdigest()[:8]
     write(o.out, "index.html", home(arts))
     for a in arts: write(o.out, f"news/{a['slug']}/index.html", article(a, arts))
     write(o.out, "links/index.html", links(arts))
