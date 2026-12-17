@@ -343,12 +343,15 @@ def topic_page(t, arts):
     himg = f"/img/{h['image']}" if h.get("image") else (img_url(pic) if pic else None)
     halt = h.get("image_alt") or (pic.get("image_alt", "") if pic else "")
     hero = f'<figure class="hero"><img src="{E(himg)}" alt="{E(halt)}" width="1600" height="900">' + (f'<figcaption>{E(h["image_credit"])}</figcaption>' if h.get("image_credit") else "") + '</figure>' if himg else ""
+    first = next((x.strip() for x in h.get("body", "").split("\n\n") if x.strip() and not x.lstrip().startswith(("#", "!", "-"))), "")
+    answer = h.get("summary") or first
+    answer_h = f'<section class="answer"><span class="kicker">The short answer</span><p>{inline(answer)}</p></section>' if answer else ""
     tvid = yt_id(h)
     trailer_h = (f'<section class="trailer" id="trailer"><h2 class="display">Watch the <em>trailer</em></h2><figure class="hero"><div class="video" data-id="{tvid}"><button type="button" aria-label="Play {E(h.get("trailer_title") or "trailer")}" style="background-image:url({E(f"https://i.ytimg.com/vi/{tvid}/maxresdefault.jpg")})"><span>▶</span></button></div>'
                  f'<figcaption>{E(h.get("trailer_title") or "Official trailer")}</figcaption></figure></section>' + PLAYER_JS) if tvid else ""
     body = f"""<article><header class="article"><span class="kicker">Guide · Updated <time datetime="{hu.isoformat()}">{nice_date(hu)}</time></span>
-<h1 class="display">{title_html(h['title'])}</h1><p class="dek">{E(h.get('dek', ''))}</p></header>{hero}
-{('<section class="facts"><h2 class="display">Key <em>facts</em></h2><dl>' + facts + '</dl></section>') if facts else ''}
+<h1 class="display">{title_html(h['title'])}</h1><p class="dek">{E(h.get('dek', ''))}</p></header>
+{answer_h}{('<section class="facts"><h2 class="display">Key <em>facts</em></h2><dl>' + facts + '</dl></section>') if facts else ''}{hero}
 {trailer_h}<div class="prose">{markdown(h.get('body', ''))}</div>{faq_h}
 {('<section class="sources"><h2>Sources</h2><ul>' + srcs + '</ul></section>') if srcs else ''}</article>
 <div class="wrap more"><div class="sec"><h2 class="display">Every <i>{E(t)}</i> story</h2></div><div class="grid">{grid}</div></div>{follow_band()}"""
@@ -356,15 +359,37 @@ def topic_page(t, arts):
     desc = h.get("meta_description") or h.get("dek") or f"Everything to know about {t}."
     ld = [{"@context": "https://schema.org", "@type": "WebPage", "name": title, "url": ABS(path), "description": desc, "dateModified": hu.isoformat(),
            "about": {"@type": "Thing", "name": t}, "publisher": {"@id": SITE["base_url"] + "/#org"},
-           "speakable": {"@type": "SpeakableSpecification", "cssSelector": [".article h1", ".article .dek", ".facts"]},
+           "speakable": {"@type": "SpeakableSpecification", "cssSelector": [".article h1", ".answer", ".facts"]},
            "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": ABS(f"/news/{a['slug']}/")} for i, a in enumerate(items[:50])]}},
           breadcrumbs(crumbs)]
+    ent = entity_ld(h, t, himg, tvid)
+    if ent: ld.append(ent)
     if tvid and h.get("trailer_date"):
         ld.append({"@context": "https://schema.org", "@type": "VideoObject", "name": h.get("trailer_title") or f"{t} official trailer",
                    "description": f"Official trailer for {t}.", "thumbnailUrl": [f"https://i.ytimg.com/vi/{tvid}/maxresdefault.jpg"],
                    "uploadDate": h["trailer_date"], "embedUrl": f"https://www.youtube.com/embed/{tvid}", "contentUrl": f"https://www.youtube.com/watch?v={tvid}"})
     if faq: ld.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q["q"], "acceptedAnswer": {"@type": "Answer", "text": re.sub(r"[*_]", "", q["a"])}} for q in faq]})
     return page(plain(h["title"]), body, path=path, desc=desc, ld=ld, doc_title=title, image=himg)
+
+
+ENTITY_TYPES = {"Harry Potter (HBO series)": "TVSeries", "GTA VI": "VideoGame"}
+
+
+def entity_ld(h, t, img, vid):
+    typ = h.get("type") or ENTITY_TYPES.get(t, "Movie")
+    f = {k.lower(): plain(v) for k, v in h.get("facts", [])}
+    e = {"@context": "https://schema.org", "@type": typ, "name": h.get("name") or t, "url": ABS(tag_url(t)), "description": h.get("dek", "")}
+    if img: e["image"] = img if img.startswith("http") else ABS(img)
+    d = next((f[k] for k in ("director", "directors", "writer-director") if k in f), None)
+    if d and typ == "Movie": e["director"] = [{"@type": "Person", "name": n.strip()} for n in re.split(r",| and ", re.sub(r"\(.*?\)", "", d)) if n.strip()]
+    m = re.search(r"([A-Z][a-z]{2,8})\.? (\d{1,2}), (\d{4})", f.get("released", ""))
+    if m:
+        try: e["datePublished"] = dt.datetime.strptime(f"{m.group(1)[:3]} {m.group(2)} {m.group(3)}", "%b %d %Y").date().isoformat()
+        except ValueError: pass
+    if vid: e["trailer"] = {"@type": "VideoObject", "name": h.get("trailer_title") or f"{t} trailer", "embedUrl": f"https://www.youtube.com/embed/{vid}",
+                            "thumbnailUrl": f"https://i.ytimg.com/vi/{vid}/maxresdefault.jpg", "uploadDate": h.get("trailer_date") or h["_u"].date().isoformat(), "description": f"Official trailer for {t}."}
+    e["sameAs"] = [x["url"] for x in h.get("sources", []) if "wikipedia.org" in x.get("url", "") or "themoviedb.org" in x.get("url", "")]
+    return e
 
 
 def hub_box(a):
@@ -420,7 +445,7 @@ def article(a, arts):
 <h1 class="display">{title_html(a['title'])}</h1><p class="dek">{E(a['dek'])}</p>
 <div class="byline"><img src="/assets/icon-180.png" alt="" width="38" height="38"><div><strong>Snackable PR Newsroom</strong>
 <div class="meta"><span><time datetime="{a['_d'].isoformat()}">{nice_date(a['_d'])}</time></span>{upd}<span>{read_time(a)} min read</span></div></div>{share}</div></header>
-{hero}{short}
+{short}{hero}
 <div class="prose">{markdown(a['body'])}</div>
 {faq_h}{take}{watch}{srcs}{tags_h}{hub_box(a)}
 <section class="tipbox"><div><b class="display">Know something we don't?</b><span>Send us a story tip or press release. We read every one.</span></div><a class="btn" href="/contact/#tip">Send a tip →</a></section>
@@ -546,10 +571,26 @@ def llms(arts):
     b = SITE["base_url"].rstrip("/")
     lines = [f"# {SITE['name']}", "", f"> {SITE['description']}", "",
              "Snackable PR publishes short, sourced deep dives on film, TV and gaming news, each linking the trade outlets or official announcements it relies on. Opinion appears only in a labeled 'Our take' section and in clearly marked Opinion articles.", "",
-             "## Sections", "", *[f"- [{c} news]({b}{cat_url(c)})" for c in CORE_CATS], f"- [All topics]({b}/topics/)", f"- [About and editorial standards]({b}/about/)", f"- [Contact, press and tips]({b}/contact/)", f"- [RSS feed]({b}/feed.xml)", "",
+             "## Sections", "", *[f"- [{c if c == 'Opinion' else c + ' news'}]({b}{cat_url(c)})" for c in CORE_CATS], f"- [All guides]({b}/guides/)", f"- [All topics]({b}/topics/)", f"- [Full text of guides and stories]({b}/llms-full.txt)", f"- [About and editorial standards]({b}/about/)", f"- [Contact, press and tips]({b}/contact/)", f"- [RSS feed]({b}/feed.xml)", "",
              *(["## Guides", "", *[f"- [{h.get('seo_title') or plain(h['title'])}]({b}{tag_url(t)}): {h.get('dek', '')}" for t, h in sorted(HUBS.items())], ""] if HUBS else []),
              "## Latest stories", "", *[f"- [{seo_title(a)}]({b}/news/{a['slug']}/): {a['dek']}" for a in arts[:60]]]
     return "\n".join(lines) + "\n"
+
+
+def llms_full(arts):
+    b = SITE["base_url"].rstrip("/")
+    out = [f"# {SITE['name']}: full text", "", f"> {SITE['description']} Every guide and story below links its sources. Pieces in the Opinion category are clearly marked predictions, not reported facts.", ""]
+    for t, h in sorted(HUBS.items()):
+        out += [f"## Guide: {plain(h['title'])}", f"URL: {b}{tag_url(t)}", f"Updated: {h['_u'].date().isoformat()}", "", h.get("dek", ""), ""]
+        out += [f"- {k}: {plain(v)}" for k, v in h.get("facts", [])] + [""]
+        out += [h.get("body", ""), ""] + [f"Q: {plain(q['q'])}\nA: {plain(q['a'])}\n" for q in h.get("faq", [])]
+        out += ["Sources: " + ", ".join(x["url"] for x in h.get("sources", [])), "", "---", ""]
+    for a in arts[:200]:
+        out += [f"## {'Opinion: ' if a['category'] == 'Opinion' else ''}{plain(a['title'])}", f"URL: {b}/news/{a['slug']}/", f"Published: {a['_d'].date().isoformat()} | Category: {a['category']}", "", a["dek"], ""]
+        out += [f"- {plain(x)}" for x in a.get("key_points") or []] + [""]
+        out += [re.sub(r"^!stat .*$", "", a["body"], flags=re.M), ""] + [f"Q: {plain(q['q'])}\nA: {plain(q['a'])}\n" for q in a.get("faq") or []]
+        out += ["Sources: " + ", ".join(x["url"] for x in a.get("sources", []) if x.get("url")), "", "---", ""]
+    return "\n".join(out) + "\n"
 
 
 def write(out, rel, text):
@@ -594,6 +635,7 @@ def main():
     write(o.out, "robots.txt", robots())
     shutil.copy(os.path.join(HERE, "assets", "favicon.ico"), os.path.join(o.out, "favicon.ico"))
     write(o.out, "llms.txt", llms(arts))
+    write(o.out, "llms-full.txt", llms_full(arts))
     if SITE.get("indexnow_key"): write(o.out, f"{SITE['indexnow_key']}.txt", SITE["indexnow_key"])
     write(o.out, "_headers", "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/img/*\n  Cache-Control: public, max-age=604800\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n")
     write(o.out, "_redirects", "/link /links/ 301\n/bio /links/ 301\n")
