@@ -64,3 +64,5 @@ When a trailer is uploaded to our YouTube channel, add `site/content/yt-swaps/<o
 `{"studio": "<studio YouTube URL used in article/hub 'trailer'>", "ours": "<our YouTube URL>", "title": "...", "added": "<UTC ISO>"}`.
 Every page whose `trailer` is that studio video then embeds our upload instead (trailer pages, guides, Trailers tab). No other edits needed.
 If YouTube blocks or removes our upload, add `"blocked": true` to that file and the site goes back to the studio embed.
+
+Rule (Roth 2026-12-18): every trailer embedded on the site must be OUR channel's upload (custom thumbnail, 16:9). Keep "trailer" = studio URL and add the yt-swaps file right after uploading. The build prints "TODO upload to our channel: ..." for every trailer still playing from a studio channel; work that list down to zero.

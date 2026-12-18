@@ -628,6 +628,12 @@ def main():
     arts, imgs = load(o.content or [os.path.join(HERE, "content")])
     global IMG_FILES
     IMG_FILES = set(imgs)
+    ours = set(SWAPS.values())
+    todo = {}
+    for x in list(arts) + list(HUBS.values()):
+        v = _yid(x.get("trailer"))
+        if v and v not in SWAPS and v not in ours and v not in BLOCKED: todo.setdefault(v, []).append(x.get("slug") or x.get("tag"))
+    for v, where in sorted(todo.items()): print(f"TODO upload to our channel: https://www.youtube.com/watch?v={v} used by {', '.join(where)}", file=sys.stderr)
     for a in arts:
         im = a.get("image") or ""
         if im and not im.startswith("http") and im not in IMG_FILES: print("WARN missing image", im, "for", a["slug"], file=sys.stderr)
