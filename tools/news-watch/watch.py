@@ -60,7 +60,7 @@ STOP = set("the a an and or of to in on for with at by from as is are be its it 
 FIRE_SCORE = 5
 MIN_GAP_MIN = 60          # urgent news (score >= 7) skips the gap
 QUIET_ET = (3, 7)          # no wakes 03:00-06:59 ET; items wait until 7
-TRAILERS_PER_DAY = 6       # matches the YouTube trailer cap (rule 16f); later trailers are logged, not sent
+TRAILERS_PER_DAY = 6       # YouTube trailer cap (rule 16f); trailers past it are sent only with the next wake or a 2-h digest
 MAX_AGE_H = 3              # only news first published within the last 3 h is fireable (freshness rule)
 TZ = ZoneInfo("America/New_York")
 INBOX_TITLE = "News watch inbox"
@@ -224,12 +224,15 @@ def main():
     fired = False
     day = et.strftime("%Y-%m-%d")
     sent = st.get("trailers_sent", {}).get(day, 0)
-    over = [p for p in pending if p["kind"] == "trailer"][max(0, TRAILERS_PER_DAY - sent):]
-    if over:
-        print(f"trailer cap reached ({TRAILERS_PER_DAY}/day ET): not sending", [p["title"] for p in over])
-        done.update({p["link"]: now for p in over})
-        pending = [p for p in pending if p not in over]
-    if pending and not quiet and (gap_ok or urgent):
+    # Trailers past the daily cap are still sent (Roth: every new trailer gets uploaded), but they don't
+    # wake Claude on their own: they ride along with the next wake, or go out as a digest after 2 hours.
+    for k, p in enumerate([p for p in pending if p["kind"] == "trailer"]):
+        if sent + k >= TRAILERS_PER_DAY and "over_cap" not in p:
+            p["over_cap"] = now; p["why"] = p["why"] + [f"over today's {TRAILERS_PER_DAY}-trailer cap"]
+    normal = [p for p in pending if "over_cap" not in p]
+    stale_over = any(now - p["over_cap"] >= 2 * 3600 for p in pending if "over_cap" in p)
+    urgent = urgent or (stale_over and not normal)
+    if pending and not quiet and ((normal and gap_ok) or urgent):
         pending.sort(key=lambda p: (-p["score"], -p["t"]))
         lines = [f"- [{'TRAILER ' + p['src'] + ' YouTube' if p['kind'] == 'trailer' else p['src']}] {p['title']} | "
                  f"{time.strftime('%H:%MZ', time.gmtime(p['t']))} | score {p['score']} ({'; '.join(p['why'])}) | {p['link']}"
