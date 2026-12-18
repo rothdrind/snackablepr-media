@@ -170,6 +170,11 @@ def socials(cls="soc", labels=True):
     return "".join(f'<a class="{cls}" href="{E(s[k])}" rel="me noopener" target="_blank" aria-label="{names[k]}">{icon(k)}{names[k] if labels else ""}</a>' for k in names if s.get(k))
 
 
+def cf_beacon():
+    t = (SITE.get("cf_analytics_token") or "").strip()
+    return f"""<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "{E(t)}"}}'></script>""" if t else ""
+
+
 def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_head="", nav=None, ld=None, doc_title=None):
     url = SITE["base_url"].rstrip("/") + path
     desc = desc or SITE["tagline"]; image = image or "/assets/icon-512.png"
@@ -195,7 +200,7 @@ def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/assets/icon-96.png" type="image/png" sizes="96x96"><link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/assets/icon-180.png">
 <link rel="alternate" type="application/rss+xml" title="{E(SITE['name'])}" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/style.css?v={SITE['_v']}">{extra_head}{ldj}
+<link rel="stylesheet" href="/assets/style.css?v={SITE['_v']}">{extra_head}{ldj}{cf_beacon()}
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap"><a class="brand" href="/" aria-label="{E(SITE['name'])} home">Snackable PR</a>
@@ -623,6 +628,12 @@ def main():
     arts, imgs = load(o.content or [os.path.join(HERE, "content")])
     global IMG_FILES
     IMG_FILES = set(imgs)
+    ours = set(SWAPS.values())
+    todo = {}
+    for x in list(arts) + list(HUBS.values()):
+        v = _yid(x.get("trailer"))
+        if v and v not in SWAPS and v not in ours and v not in BLOCKED: todo.setdefault(v, []).append(x.get("slug") or x.get("tag"))
+    for v, where in sorted(todo.items()): print(f"TODO upload to our channel: https://www.youtube.com/watch?v={v} used by {', '.join(where)}", file=sys.stderr)
     for a in arts:
         im = a.get("image") or ""
         if im and not im.startswith("http") and im not in IMG_FILES: print("WARN missing image", im, "for", a["slug"], file=sys.stderr)
