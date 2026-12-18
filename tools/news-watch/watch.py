@@ -60,6 +60,7 @@ STOP = set("the a an and or of to in on for with at by from as is are be its it 
 FIRE_SCORE = 5
 MIN_GAP_MIN = 60          # urgent news (score >= 7) skips the gap
 QUIET_ET = (3, 7)          # no wakes 03:00-06:59 ET; items wait until 7
+TRAILERS_PER_DAY = 6       # matches the YouTube trailer cap (rule 16f); later trailers are logged, not sent
 MAX_AGE_H = 3              # only news first published within the last 3 h is fireable (freshness rule)
 TZ = ZoneInfo("America/New_York")
 INBOX_TITLE = "News watch inbox"
@@ -221,6 +222,13 @@ def main():
     gap_ok = now - st.get("last_fire", 0) >= MIN_GAP_MIN * 60
     urgent = any(p["score"] >= 7 and p["kind"] == "news" for p in pending)
     fired = False
+    day = et.strftime("%Y-%m-%d")
+    sent = st.get("trailers_sent", {}).get(day, 0)
+    over = [p for p in pending if p["kind"] == "trailer"][max(0, TRAILERS_PER_DAY - sent):]
+    if over:
+        print(f"trailer cap reached ({TRAILERS_PER_DAY}/day ET): not sending", [p["title"] for p in over])
+        done.update({p["link"]: now for p in over})
+        pending = [p for p in pending if p not in over]
     if pending and not quiet and (gap_ok or urgent):
         pending.sort(key=lambda p: (-p["score"], -p["t"]))
         lines = [f"- [{'TRAILER ' + p['src'] + ' YouTube' if p['kind'] == 'trailer' else p['src']}] {p['title']} | "
@@ -233,6 +241,7 @@ def main():
             st["last_fire"] = now
             st.setdefault("fires", []).append({"t": now, "n": len(pending)})
             done.update({p["link"]: now for p in pending})
+            st["trailers_sent"] = {day: sent + sum(1 for p in pending if p["kind"] == "trailer")}
             pending = []
     st.update({"last": now, "yt_last": yt_last if yt_failed else now,
                "seen": {k: v for k, v in seen.items() if v > now - 48 * 3600},
