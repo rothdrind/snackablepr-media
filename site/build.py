@@ -180,7 +180,7 @@ def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_
     desc = desc or SITE["tagline"]; image = image or "/assets/icon-512.png"
     image_abs = image if image.startswith("http") else SITE["base_url"].rstrip("/") + image
     t0 = doc_title or title
-    full = t0 if t0 == SITE["name"] else f"{t0} | {SITE['name']}"
+    full = t0 if SITE["name"] in t0 else f"{t0} | {SITE['name']}"
     navl = [("/", "Latest")] + [(cat_url(c), c) for c in CORE_CATS] + [("/guides/", "Guides"), ("/contact/", "Contact")]
     navh = "".join(f'<a href="{h}"' + (' aria-current="page"' if nav == h else "") + f">{t}</a>" for h, t in navl)
     lds = ld if isinstance(ld, list) else ([ld] if ld else [])
@@ -208,7 +208,7 @@ def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_
 <button class="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav"><span></span><span></span></button></div></header>
 <script>{{const m=document.querySelector('.menu'),n=document.getElementById('nav');m.addEventListener('click',()=>{{const o=m.getAttribute('aria-expanded')!='true';m.setAttribute('aria-expanded',o);n.classList.toggle('open',o)}});n.addEventListener('click',e=>{{if(e.target.tagName=='A'){{m.setAttribute('aria-expanded','false');n.classList.remove('open')}}}})}}</script>
 <main id="main">{body}</main>
-<footer class="foot"><div class="wrap"><span>© {dt.date.today().year} {E(SITE['name'])}. Entertainment news, bite-sized.</span>
+<footer class="foot"><div class="wrap"><span>© {dt.date.today().year} {E(SITE['name'])}. Snackable news for film, TV and gaming.</span>
 <nav><a href="/guides/">Guides</a><a href="/topics/">Topics</a><a href="/contact/">Contact</a><a href="/contact/#tip">Send a tip</a><a href="/links/">Links</a><a href="/about/">About</a><a href="/feed.xml">RSS</a></nav></div></footer>
 </body></html>"""
 
@@ -290,12 +290,13 @@ def home(arts):
 <div class="sec"><h2 class="display">The <i>feed</i></h2><nav class="filters" aria-label="Categories">{chips}</nav></div>
 <div class="grid">{''.join(card(a) for a in rest[:30])}</div>{home_guides(arts)}</div>
 {follow_band()}"""
-    ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": SITE["name"], "url": SITE["base_url"], "description": SITE["tagline"], "publisher": {"@id": SITE["base_url"] + "/#org"}}, org_ld()]
-    return page(SITE["name"], body, nav="/", desc=SITE["description"], image=img_url(lead), ld=ld, doc_title=f"{SITE['name']}: {SITE['tagline']}")
+    ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": SITE["name"], "alternateName": ["Snackable News", "SnackablePR"], "url": SITE["base_url"], "description": SITE["tagline"], "publisher": {"@id": SITE["base_url"] + "/#org"}}, org_ld()]
+    return page(SITE["name"], body, nav="/", desc=SITE["description"], image=img_url(lead), ld=ld, doc_title=f"{SITE['name']}: Snackable News for Film, TV & Gaming")
 
 
 def org_ld():
-    return {"@context": "https://schema.org", "@type": "NewsMediaOrganization", "@id": SITE["base_url"] + "/#org", "name": SITE["name"], "url": SITE["base_url"],
+    return {"@context": "https://schema.org", "@type": "NewsMediaOrganization", "@id": SITE["base_url"] + "/#org", "name": SITE["name"], "alternateName": ["Snackable News", "SnackablePR"], "url": SITE["base_url"],
+            "slogan": "Snackable news for film, TV and gaming.", "knowsAbout": ["Film news", "TV news", "Video game news", "Box office", "Movie trailers", "Awards season"],
             "logo": {"@type": "ImageObject", "url": ABS("/assets/icon-512.png"), "width": 512, "height": 512},
             "sameAs": list(SITE["socials"].values()), "description": SITE["description"],
             "publishingPrinciples": ABS("/about/#standards"), "correctionsPolicy": ABS("/about/#standards"),
@@ -487,14 +488,28 @@ def links(arts):
     return page("Links", body, path="/links/", desc="Every Snackable PR story, plus where to follow us.", nav="/links/")
 
 
+ABOUT_FAQ = [
+    ("What is snackable news?", "Snackable news is news cut down to the essentials, like the headline, the key number and why it matters, so you can take it in within seconds. Snackable PR publishes snackable news about film, TV and gaming."),
+    ("What is Snackable PR?", "Snackable PR is an entertainment news brand. It posts bite-sized film, TV and gaming news on Instagram, TikTok, YouTube Shorts and X (@snackablepr), with sourced deep dives at snackablepr.com."),
+    ("Where can I get snackable entertainment news?", "Follow @snackablepr on Instagram, TikTok, YouTube and X for quick posts and reels, or read the full stories at snackablepr.com."),
+    ("Is Snackable PR news sourced?", "Yes. Every story is checked against a tier-1 trade outlet or an official announcement, and each article links its sources."),
+]
+
+
 def about():
-    body = f"""<section class="page"><span class="kicker">About</span><h1 class="display">Entertainment news, <em>bite-sized.</em></h1>
-<p>Snackable PR serves up the biggest film, TV and gaming stories as fast, punchy posts and reels, then goes deeper here: the numbers, the context and what it means.</p>
+    body = f"""<section class="page"><span class="kicker">About</span><h1 class="display">Snackable news, <em>done right.</em></h1>
+<p>Snackable PR is <strong>snackable news</strong> for film, TV and gaming. We serve up the biggest film, TV and gaming stories as fast, punchy posts and reels, then goes deeper here: the numbers, the context and what it means.</p>
+<h2 class="display" id="snackable-news" style="font-size:38px;margin-top:40px">What is <em>snackable news?</em></h2>
+<p><strong>Snackable news</strong> is news cut down to the part you need: the headline, the key number and why it matters, in a post or reel you can take in within seconds. Snackable PR does snackable news for entertainment. Every story starts as a quick bite on Instagram, TikTok, YouTube Shorts and X, then gets a full, sourced deep dive on <a href="/">snackablepr.com</a> for anyone who wants more.</p>
+<h2 class="display" style="font-size:38px;margin-top:40px">Quick <em>answers</em></h2>
+{"".join(f"<details open><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in ABOUT_FAQ)}
 <h2 class="display" id="standards" style="font-size:38px;margin-top:40px">Editorial <em>standards</em></h2>
 <p>Every story is checked against at least one tier-1 trade outlet (Variety, Deadline, The Hollywood Reporter, IndieWire, Rolling Stone) or an official studio, network or publisher announcement, and we link those sources at the end of each article. Quotes are reproduced exactly. Opinion is kept to the clearly labeled "Our take" box and the Opinion section, where every piece is marked as opinion.</p>
 <p>We don't publish unconfirmed rumors as fact. If we get something wrong, we correct it on the page and note the update time. Spotted a mistake? <a href="/contact/">Tell us</a> and we'll fix it fast.</p>
 <div class="socials" style="margin-top:28px">{socials()}</div></section>"""
-    return page("About", body, path="/about/", nav="/about/", ld=[org_ld(), {"@context": "https://schema.org", "@type": "AboutPage", "url": ABS("/about/"), "name": "About Snackable PR"}], desc="Who we are and how Snackable PR reports film, TV and gaming news: sourcing, corrections and editorial standards.")
+    faq_ld = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in ABOUT_FAQ]}
+    return page("About Snackable PR: Snackable News for Film, TV & Gaming", body, path="/about/", nav="/about/", ld=[org_ld(), {"@context": "https://schema.org", "@type": "AboutPage", "url": ABS("/about/"), "name": "About Snackable PR", "about": {"@id": SITE["base_url"] + "/#org"}}, faq_ld],
+                desc="Snackable PR is snackable news for film, TV and gaming: bite-sized posts and reels plus sourced deep dives. What snackable news is, and how we report it.")
 
 
 def contact():
@@ -579,7 +594,7 @@ def robots():
 def llms(arts):
     b = SITE["base_url"].rstrip("/")
     lines = [f"# {SITE['name']}", "", f"> {SITE['description']}", "",
-             "Snackable PR publishes short, sourced deep dives on film, TV and gaming news, each linking the trade outlets or official announcements it relies on. Opinion appears only in a labeled 'Our take' section and in clearly marked Opinion articles.", "",
+             "Snackable PR is snackable news for film, TV and gaming (also searched as Snackable News). It publishes short, sourced deep dives on film, TV and gaming news, each linking the trade outlets or official announcements it relies on. Opinion appears only in a labeled 'Our take' section and in clearly marked Opinion articles.", "",
              "## Sections", "", *[f"- [{c if c == 'Opinion' else c + ' news'}]({b}{cat_url(c)})" for c in CORE_CATS], f"- [All guides]({b}/guides/)", f"- [All topics]({b}/topics/)", f"- [Full text of guides and stories]({b}/llms-full.txt)", f"- [About and editorial standards]({b}/about/)", f"- [Contact, press and tips]({b}/contact/)", f"- [RSS feed]({b}/feed.xml)", "",
              *(["## Guides", "", *[f"- [{h.get('seo_title') or plain(h['title'])}]({b}{tag_url(t)}): {h.get('dek', '')}" for t, h in sorted(HUBS.items())], ""] if HUBS else []),
              "## Latest stories", "", *[f"- [{seo_title(a)}]({b}/news/{a['slug']}/): {a['dek']}" for a in arts[:60]]]
