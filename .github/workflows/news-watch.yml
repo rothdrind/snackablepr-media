@@ -1,0 +1,30 @@
+# Free breaking-news + trailer watcher (replaces the every-15-minute Claude watch runs, which cost credits
+# even when nothing happened). Every ~10 minutes this polls the trade feeds and studio YouTube channels
+# with tools/news-watch/watch.py and wakes Claude only when something qualifies (see the script header).
+# Secret: FIRE_TOKEN (the API token of scheduled task trig_015avMKMX6SKQBeytfb6qvvJ). Without it it
+# runs as a dry run and only logs what it would have sent. Public repo, so Actions minutes are free.
+name: news-watch
+on:
+  schedule: [{cron: "3-59/10 * * * *"}]
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: news-watch, cancel-in-progress: false}
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: tools/news-watch}
+      - name: Restore watcher state
+        uses: actions/cache/restore@v4
+        with: {path: state.json, key: "news-watch-${{ github.run_id }}", restore-keys: "news-watch-"}
+      - name: Watch feeds
+        env:
+          FIRE_URL: https://api.anthropic.com/v1/claude_code/routines/trig_015avMKMX6SKQBeytfb6qvvJ/fire
+          FIRE_TOKEN: ${{ secrets.FIRE_TOKEN }}
+        run: python3 -I tools/news-watch/watch.py --state state.json
+      - name: Save watcher state
+        if: always() && hashFiles('state.json') != ''
+        uses: actions/cache/save@v4
+        with: {path: state.json, key: "news-watch-${{ github.run_id }}"}
