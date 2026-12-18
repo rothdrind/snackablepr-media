@@ -5,7 +5,8 @@
 #   - trade news that scores >= FIRE_SCORE (hot franchise + big event, or the same story on 2+ trades)
 # Qualifying items are batched: at most one wake per MIN_GAP_MIN minutes (60), none 3-7 AM ET (held until 7).
 # usage: python3 watch.py [--state state.json] [--dry-run] [--since-hours N]
-# env:   FIRE_URL, FIRE_TOKEN  (missing -> dry run, prints what it would send)
+# Wake route: a comment on the open PR titled "News watch inbox ..." (GITHUB_TOKEN; the growth session is
+# subscribed to it), else FIRE_URL + FIRE_TOKEN. With no route, pending items are kept and retried.
 import json, os, re, sys, time, email.utils, urllib.request, xml.etree.ElementTree as ET
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -61,6 +62,7 @@ MIN_GAP_MIN = 60          # urgent news (score >= 7) skips the gap
 QUIET_ET = (3, 7)          # no wakes 03:00-06:59 ET; items wait until 7
 MAX_AGE_H = 3              # only news first published within the last 3 h is fireable (freshness rule)
 TZ = ZoneInfo("America/New_York")
+INBOX_TITLE = "News watch inbox"
 
 
 def fetch(url):
@@ -141,23 +143,38 @@ def score(item, recent):
     return s, why
 
 
+def gh(method, path, body=None):
+    req = urllib.request.Request("https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"] + path,
+                                 json.dumps(body).encode() if body is not None else None,
+                                 {"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"], "Accept": "application/vnd.github+json",
+                                  "Content-Type": "application/json"}, method=method)
+    return json.loads(urllib.request.urlopen(req, timeout=30).read() or b"null")
+
+
 def fire(text, dry):
+    """Wake Claude. Preferred: comment on the open "News watch inbox" PR, which the growth session is
+    subscribed to (needs only GitHub's built-in token). Fallback: a scheduled task's API fire URL."""
     url, tok = os.environ.get("FIRE_URL"), os.environ.get("FIRE_TOKEN")
-    if dry or not url or not tok:
-        print("DRY RUN (no FIRE_URL/FIRE_TOKEN): would wake Claude with:\n" + text)
-        return True
-    body = json.dumps({"text": text[:60000]}).encode()
-    req = urllib.request.Request(url, body, {"Authorization": "Bearer " + tok, "Content-Type": "application/json",
-                                             "anthropic-beta": "experimental-cc-routine-2026-04-01",
-                                             "anthropic-version": "2023-06-01"})
+    if dry:
+        print("DRY RUN: would wake Claude with:\n" + text); return True
     try:
-        r = urllib.request.urlopen(req, timeout=30)
-        print("fired:", r.status, r.read()[:300])
-        return True
+        if os.environ.get("GITHUB_TOKEN") and os.environ.get("GITHUB_REPOSITORY"):
+            prs = [p for p in gh("GET", "/pulls?state=open&per_page=100") if p["title"].startswith(INBOX_TITLE)]
+            if prs:
+                c = gh("POST", f"/issues/{prs[0]['number']}/comments", {"body": text[:60000]})
+                print("posted to inbox PR", prs[0]["number"], c.get("html_url")); return True
+            print("no open inbox PR titled", repr(INBOX_TITLE), file=sys.stderr)
+        if url and tok:
+            body = json.dumps({"text": text[:60000]}).encode()
+            req = urllib.request.Request(url, body, {"Authorization": "Bearer " + tok, "Content-Type": "application/json",
+                                                     "anthropic-beta": "experimental-cc-routine-2026-04-01",
+                                                     "anthropic-version": "2023-06-01"})
+            r = urllib.request.urlopen(req, timeout=30)
+            print("fired:", r.status, r.read()[:300]); return True
     except Exception as e:
-        detail = getattr(e, "read", lambda: b"")()[:300]
-        print("FIRE FAILED:", e, detail, file=sys.stderr)
-        return False
+        print("WAKE FAILED:", e, getattr(e, "read", lambda: b"")()[:300], file=sys.stderr); return False
+    print("NO WAKE ROUTE (no inbox PR, no FIRE_TOKEN): would have sent:\n" + text, file=sys.stderr)
+    return False
 
 
 def main():
