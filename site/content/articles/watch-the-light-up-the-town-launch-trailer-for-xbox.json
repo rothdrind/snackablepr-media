@@ -24,7 +24,8 @@
  "tags": [
   "Light Up The Town",
   "Xbox",
-  "Trailers"
+  "Trailers",
+  "Gaming"
  ],
  "key_points": [
   "Light Up The Town is out on Xbox Series X|S.",
@@ -43,5 +44,6 @@
  ],
  "slug": "watch-the-light-up-the-town-launch-trailer-for-xbox",
  "date": "2026-12-18T23:50:57Z",
- "image": "watch-the-light-up-the-town-launch-trailer-for-xbox.jpg"
+ "image": "watch-the-light-up-the-town-launch-trailer-for-xbox.jpg",
+ "game": true
 }

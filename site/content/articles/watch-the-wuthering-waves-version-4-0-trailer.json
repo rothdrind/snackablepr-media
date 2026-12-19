@@ -20,7 +20,8 @@
  "tags": [
   "Wuthering Waves",
   "Xbox",
-  "Trailers"
+  "Trailers",
+  "Gaming"
  ],
  "key_points": [
   "Xbox released the official Wuthering Waves Version 4.0 trailer.",
@@ -35,5 +36,6 @@
  ],
  "slug": "watch-the-wuthering-waves-version-4-0-trailer",
  "date": "2026-12-18T17:49:51Z",
- "image": "watch-the-wuthering-waves-version-4-0-trailer.jpg"
+ "image": "watch-the-wuthering-waves-version-4-0-trailer.jpg",
+ "game": true
 }

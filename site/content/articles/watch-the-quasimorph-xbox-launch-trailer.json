@@ -20,7 +20,8 @@
  "tags": [
   "Quasimorph",
   "Xbox",
-  "Trailers"
+  "Trailers",
+  "Gaming"
  ],
  "key_points": [
   "Quasimorph is out on Xbox Series X|S.",
@@ -39,5 +40,6 @@
  ],
  "slug": "watch-the-quasimorph-xbox-launch-trailer",
  "date": "2026-12-18T23:50:56Z",
- "image": "watch-the-quasimorph-xbox-launch-trailer.jpg"
+ "image": "watch-the-quasimorph-xbox-launch-trailer.jpg",
+ "game": true
 }

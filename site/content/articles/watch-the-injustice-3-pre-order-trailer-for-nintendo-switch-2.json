@@ -21,7 +21,8 @@
   "Injustice 3",
   "Nintendo Switch 2",
   "DC",
-  "Trailers"
+  "Trailers",
+  "Gaming"
  ],
  "key_points": [
   "Nintendo of America released an Injustice 3 pre-order trailer for Switch 2.",
@@ -40,5 +41,6 @@
  ],
  "slug": "watch-the-injustice-3-pre-order-trailer-for-nintendo-switch-2",
  "date": "2026-12-18T17:49:34Z",
- "image": "watch-the-injustice-3-pre-order-trailer-for-nintendo-switch-2.jpg"
+ "image": "watch-the-injustice-3-pre-order-trailer-for-nintendo-switch-2.jpg",
+ "game": true
 }

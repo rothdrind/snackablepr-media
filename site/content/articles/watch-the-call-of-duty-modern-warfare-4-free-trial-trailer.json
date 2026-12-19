@@ -24,7 +24,8 @@
  "tags": [
   "Call of Duty",
   "Modern Warfare 4",
-  "Trailers"
+  "Trailers",
+  "Gaming"
  ],
  "key_points": [
   "The Modern Warfare 4 free trial runs Dec 18-21, 10 AM Pacific to 10 AM Pacific.",
@@ -43,5 +44,6 @@
  ],
  "slug": "watch-the-call-of-duty-modern-warfare-4-free-trial-trailer",
  "date": "2026-12-18T23:50:55Z",
- "image": "watch-the-call-of-duty-modern-warfare-4-free-trial-trailer.jpg"
+ "image": "watch-the-call-of-duty-modern-warfare-4-free-trial-trailer.jpg",
+ "game": true
 }
