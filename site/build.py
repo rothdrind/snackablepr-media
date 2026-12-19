@@ -274,11 +274,31 @@ def home_guides(arts):
     return f'<div class="sec" style="margin-top:40px"><h2 class="display">Movie <i>guides</i></h2><a class="chip" href="/guides/">All {len(HUBS)} guides →</a></div><div class="grid">{"".join(guide_card(h, arts) for h in hs)}</div>'
 
 
+GAME_TAGS = {"gaming", "video games", "playstation", "ps5", "xbox", "nintendo", "nintendo switch", "nintendo switch 2", "steam", "pc gaming", "ubisoft",
+             "call of duty", "battlefield", "assassin's creed", "pokemon", "pokémon", "halo", "fortnite", "minecraft", "zelda", "mario", "final fantasy", "resident evil", "elden ring", "the elder scrolls"}
+GAME_WORDS = re.compile(r"\b(video game|gameplay|launch trailer|game trailer|xbox|playstation|ps5|switch 2|steam|dlc|early access)\b", re.I)
+
+
+def is_game_trailer(a):
+    if not a.get("trailer") and a.get("category") != "Trailers": return False
+    if a.get("game") is True or a.get("category") == "Gaming": return True
+    return any(t.lower() in GAME_TAGS for t in a.get("tags", [])) or bool(GAME_WORDS.search(a.get("title", "") + " " + a.get("dek", "")))
+
+
+def lead_ok(a):
+    # Roth's rule: the homepage top story is valuable news, never a video game trailer,
+    # unless the game is highly talked about (config "hot_games" or spec "lead_ok": true).
+    if a.get("lead_ok") is True or not is_game_trailer(a): return True
+    hay = (a.get("title", "") + " " + " ".join(a.get("tags", []))).lower()
+    return any(g.lower() in hay for g in SITE.get("hot_games", []))
+
+
 def home(arts):
     if not arts:
         body = '<section class="page"><h1 class="display">Fresh news <em>soon.</em></h1></section>' + follow_band()
         return page(SITE["name"], body, nav="/")
-    lead, rest = arts[0], arts[1:]
+    i = next((n for n, a in enumerate(arts) if lead_ok(a)), 0)
+    lead, rest = arts[i], arts[:i] + arts[i + 1:]
     cats = CORE_CATS + sorted({a["category"] for a in arts} - set(CORE_CATS))
     chips = '<a class="chip" aria-current="page" href="/">All</a>' + "".join(f'<a class="chip" href="{cat_url(c)}">{E(c)}</a>' for c in cats)
     body = f"""{ticker(arts)}
