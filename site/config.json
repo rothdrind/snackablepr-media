@@ -13,5 +13,11 @@
   "description": "Snackable PR is snackable news for film, TV and gaming: the biggest stories in bite-sized posts and reels, then sourced deep dives on box office, trailers, casting, reviews and release dates.",
   "indexnow_key": "908789f61a0c9e8d1addb5d63135b6a4",
   "web3forms_key": "515f380b-b830-45de-9d28-08946130b371",
-  "cf_analytics_token": ""
+  "cf_analytics_token": "",
+  "hot_games": [
+    "GTA VI",
+    "GTA 6",
+    "Grand Theft Auto VI",
+    "Grand Theft Auto 6"
+  ]
 }
