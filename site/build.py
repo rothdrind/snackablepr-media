@@ -293,6 +293,9 @@ def lead_ok(a):
     return any(g.lower() in hay for g in SITE.get("hot_games", []))
 
 
+HOME_DESC = "Snackable News serves fast, fresh film, TV and gaming news, trailers and reviews, daily."
+
+
 def home(arts):
     if not arts:
         body = '<section class="page"><h1 class="display">Fresh news <em>soon.</em></h1></section>' + follow_band()
@@ -302,7 +305,7 @@ def home(arts):
     cats = CORE_CATS + sorted({a["category"] for a in arts} - set(CORE_CATS))
     chips = '<a class="chip" aria-current="page" href="/">All</a>' + "".join(f'<a class="chip" href="{cat_url(c)}">{E(c)}</a>' for c in cats)
     body = f"""{ticker(arts)}
-<div class="wrap"><a class="lead" href="/news/{lead['slug']}/">
+<div class="wrap"><div class="sec today"><h2 class="display">Today's <i>Snackable News</i></h2></div><a class="lead" href="/news/{lead['slug']}/">
 <div class="media"><img src="{E(img_url(lead))}" alt="{E(lead.get('image_alt') or plain(lead['title']))}" width="1600" height="900" fetchpriority="high"></div>
 <div><span class="kicker">{E(lead['category'])} · Latest</span><h1 class="display">{title_html(lead['title'])}</h1><p>{E(lead['dek'])}</p>
 <div class="meta" style="margin-bottom:20px"><span>{nice_date(lead['_d'])}</span><span>{read_time(lead)} min read</span></div>
@@ -311,7 +314,7 @@ def home(arts):
 <div class="grid">{''.join(card(a) for a in rest[:30])}</div>{home_guides(arts)}</div>
 {follow_band()}"""
     ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": SITE["name"], "alternateName": ["Snackable News", "SnackablePR"], "url": SITE["base_url"], "description": SITE["tagline"], "publisher": {"@id": SITE["base_url"] + "/#org"}}, org_ld()]
-    return page(SITE["name"], body, nav="/", desc=SITE["description"], image=img_url(lead), ld=ld, doc_title=f"{SITE['name']}: Snackable News for Film, TV & Gaming")
+    return page(SITE["name"], body, nav="/", desc=HOME_DESC, image=img_url(lead), ld=ld, doc_title=f"{SITE['name']}: Snackable News for Film, TV & Gaming")
 
 
 def org_ld():
