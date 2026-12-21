@@ -19,7 +19,9 @@
   }
  ],
  "social": {
-  "youtube": "https://www.youtube.com/watch?v=ifQnQsN7F0g"
+  "youtube": "https://www.youtube.com/watch?v=ifQnQsN7F0g",
+  "instagram": "https://www.instagram.com/reel/DhN4uuwhS8F/",
+  "x": "https://twitter.com/snackablepr/status/2135047106670842016"
  },
  "image_alt": "Two animated characters hold hands under a pink sky in Not Alone",
  "image_credit": "Image: Illumination / Universal Pictures",
@@ -49,5 +51,6 @@
  ],
  "slug": "watch-the-not-alone-final-trailer",
  "date": "2026-12-21T16:11:46Z",
- "image": "watch-the-not-alone-final-trailer.jpg"
+ "image": "watch-the-not-alone-final-trailer.jpg",
+ "updated": "2026-12-21T16:18:21Z"
 }
