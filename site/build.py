@@ -175,7 +175,15 @@ def cf_beacon():
     return f"""<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "{E(t)}"}}'></script>""" if t else ""
 
 
-def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_head="", nav=None, ld=None, doc_title=None):
+ROBOTS_INDEX = "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"
+THIN_TAG_MIN = 3  # Roth 2026-12-24: plain tag pages with fewer stories are noindex,follow and left out of the sitemap
+
+
+def thin_tag(t, arts):
+    return t not in HUBS and sum(1 for a in arts if t in a.get("tags", [])) < THIN_TAG_MIN
+
+
+def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_head="", nav=None, ld=None, doc_title=None, robots=None):
     url = SITE["base_url"].rstrip("/") + path
     desc = desc or SITE["tagline"]; image = image or "/assets/icon-512.png"
     image_abs = image if image.startswith("http") else SITE["base_url"].rstrip("/") + image
@@ -190,7 +198,7 @@ def page(title, body, *, desc=None, path="/", image=None, kind="website", extra_
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{E(full)}</title>
 <meta name="description" content="{E(desc)}">
-<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+<meta name="robots" content="{robots or ROBOTS_INDEX}">
 <link rel="canonical" href="{E(url)}">
 <meta name="theme-color" content="#0E0E0E">
 <meta property="og:site_name" content="{E(SITE['name'])}"><meta property="og:type" content="{kind}">
@@ -337,14 +345,14 @@ def org_ld():
             "contactPoint": {"@type": "ContactPoint", "contactType": "press", "url": ABS("/contact/")}}
 
 
-def listing(title_h, kicker, intro, items, path, doc_title, desc, nav=None, crumbs=None, grid_html=None):
+def listing(title_h, kicker, intro, items, path, doc_title, desc, nav=None, crumbs=None, grid_html=None, robots=None):
     grid = grid_html or "".join(card(a) for a in items) or '<p class="meta">No stories here yet. New ones land every day.</p>'
     body = f"""<div class="wrap"><header class="listhead"><span class="kicker">{E(kicker)}</span><h1 class="display">{title_h}</h1><p>{E(intro)}</p></header>
 <div class="grid">{grid}</div></div>{follow_band()}"""
     ld = [{"@context": "https://schema.org", "@type": "CollectionPage", "name": doc_title, "url": ABS(path), "description": desc,
            "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": ABS(f"/news/{a['slug']}/")} for i, a in enumerate(items[:50])]}}]
     if crumbs: ld.append(breadcrumbs(crumbs))
-    return page(doc_title, body, path=path, desc=desc, nav=nav, ld=ld, image=img_url(items[0]) if items else None)
+    return page(doc_title, body, path=path, desc=desc, nav=nav, ld=ld, image=img_url(items[0]) if items else None, robots=robots)
 
 
 def breadcrumbs(items):
@@ -375,7 +383,8 @@ def topic_page(t, arts):
     crumbs = [("Home", "/"), ("Guides", "/guides/") if t in HUBS else ("Topics", "/topics/"), (t, tag_url(t))]
     if not h:
         return listing(E(t), "Topic", f"Every Snackable PR story about {t}, newest first.", items, tag_url(t), f"{t}: News & Updates",
-                       f"All the latest {t} news: updates, numbers and reactions, sourced and explained by Snackable PR.", crumbs=crumbs)
+                       f"All the latest {t} news: updates, numbers and reactions, sourced and explained by Snackable PR.", crumbs=crumbs,
+                       robots="noindex,follow" if thin_tag(t, arts) else None)
     path = tag_url(t)
     hu = max([h["_u"]] + [a["_u"] for a in items])
     facts = "".join(f"<div><dt>{E(k)}</dt><dd>{inline(v)}</dd></div>" for k, v in h.get("facts", []))
@@ -709,6 +718,7 @@ def main():
     tags = sorted({t for a in arts for t in a.get("tags", [])} | set(HUBS))
     for t in tags:
         write(o.out, tag_url(t).strip("/") + "/index.html", topic_page(t, arts))
+        if thin_tag(t, arts): continue
         extra.append((tag_url(t), max([a["_u"] for a in arts if t in a.get("tags", [])] + ([HUBS[t]["_u"]] if t in HUBS else []))))
     write(o.out, "topics/index.html", topics_index(arts))
     write(o.out, "guides/index.html", guides_page(arts))
