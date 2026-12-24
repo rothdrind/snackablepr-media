@@ -229,6 +229,17 @@ def hub_img(h, arts):
     return f"https://i.ytimg.com/vi/{v}/maxresdefault.jpg" if v else "/assets/icon-512.png"
 
 
+def vdate(v, fallback=None):
+    """VideoObject uploadDate: always a full ISO 8601 datetime with a timezone (Google flags date-only values)."""
+    d = v if isinstance(v, dt.datetime) else None
+    if d is None and v:
+        try: d = parse_date(v if "T" in str(v) else f"{v}T17:00:00+00:00")
+        except Exception: d = None
+    if d is None: d = fallback if isinstance(fallback, dt.datetime) else dt.datetime.now(dt.timezone.utc)
+    if not d.tzinfo: d = d.replace(tzinfo=dt.timezone.utc)
+    return d.replace(microsecond=0).isoformat()
+
+
 def hub_date(h):
     try: return dt.datetime.fromisoformat(h["trailer_date"] + "T17:00:00").replace(tzinfo=dt.timezone.utc)
     except Exception: return h["_u"]
@@ -400,7 +411,7 @@ def topic_page(t, arts):
     if tvid and h.get("trailer_date"):
         ld.append({"@context": "https://schema.org", "@type": "VideoObject", "name": h.get("trailer_title") or f"{t} official trailer",
                    "description": f"Official trailer for {t}.", "thumbnailUrl": [f"https://i.ytimg.com/vi/{tvid}/maxresdefault.jpg"],
-                   "uploadDate": h["trailer_date"], "embedUrl": f"https://www.youtube.com/embed/{tvid}", "contentUrl": f"https://www.youtube.com/watch?v={tvid}"})
+                   "uploadDate": vdate(h.get("trailer_date"), h["_u"]), "embedUrl": f"https://www.youtube.com/embed/{tvid}", "contentUrl": f"https://www.youtube.com/watch?v={tvid}"})
     if faq: ld.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q["q"], "acceptedAnswer": {"@type": "Answer", "text": re.sub(r"[*_]", "", q["a"])}} for q in faq]})
     return page(plain(h["title"]), body, path=path, desc=desc, ld=ld, doc_title=title, image=himg)
 
@@ -420,7 +431,7 @@ def entity_ld(h, t, img, vid):
         try: e["datePublished"] = dt.datetime.strptime(f"{m.group(1)[:3]} {m.group(2)} {m.group(3)}", "%b %d %Y").date().isoformat()
         except ValueError: pass
     if vid: e["trailer"] = {"@type": "VideoObject", "name": h.get("trailer_title") or f"{t} trailer", "embedUrl": f"https://www.youtube.com/embed/{vid}",
-                            "thumbnailUrl": f"https://i.ytimg.com/vi/{vid}/maxresdefault.jpg", "uploadDate": h.get("trailer_date") or h["_u"].date().isoformat(), "description": f"Official trailer for {t}."}
+                            "thumbnailUrl": f"https://i.ytimg.com/vi/{vid}/maxresdefault.jpg", "uploadDate": vdate(h.get("trailer_date"), h["_u"]), "description": f"Official trailer for {t}."}
     e["sameAs"] = [x["url"] for x in h.get("sources", []) if "wikipedia.org" in x.get("url", "") or "themoviedb.org" in x.get("url", "")]
     return e
 
@@ -492,7 +503,7 @@ def article(a, arts):
           "author": {"@type": "Organization", "name": SITE["name"], "url": SITE["base_url"]},
           "publisher": {"@type": "NewsMediaOrganization", "@id": SITE["base_url"] + "/#org", "name": SITE["name"], "logo": {"@type": "ImageObject", "url": ABS("/assets/icon-512.png")}},
           "mainEntityOfPage": SITE["base_url"].rstrip("/") + url}
-    if vid: ld["video"] = {"@type": "VideoObject", "name": plain(a["title"]), "description": a["dek"], "thumbnailUrl": SITE["base_url"].rstrip("/") + img_url(a), "uploadDate": a["_d"].isoformat(), "embedUrl": f"https://www.youtube-nocookie.com/embed/{vid}"}
+    if vid: ld["video"] = {"@type": "VideoObject", "name": plain(a["title"]), "description": a["dek"], "thumbnailUrl": SITE["base_url"].rstrip("/") + img_url(a), "uploadDate": vdate(a["_d"]), "embedUrl": f"https://www.youtube-nocookie.com/embed/{vid}"}
     lds = [ld, breadcrumbs([("Home", "/"), (a["category"], cat_url(a["category"])), (seo_title(a), url)])]
     if faq: lds.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q["q"], "acceptedAnswer": {"@type": "Answer", "text": re.sub(r"[*_]", "", q["a"])}} for q in faq]})
     head = (f'<meta property="article:published_time" content="{a["_d"].isoformat()}"><meta property="article:modified_time" content="{a["_u"].isoformat()}">'
